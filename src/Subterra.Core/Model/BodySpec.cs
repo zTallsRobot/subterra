@@ -18,6 +18,15 @@ namespace Subterra.Core.Model
 
         public GeothermSpec Geotherm { get; set; } = new GeothermSpec();
 
+        /// <summary>
+        /// Deepest a site's node or a field's roof may lie (m). 5 km on most bodies; more where its lore wants deeper caves
+        /// (Lucas: Slate's, dead and cold, the deepest of all, into its mantle).
+        /// </summary>
+        public double MaxCaveDepth { get; set; } = Config.BodySpecParser.DefaultMaxCaveDepth;
+
+        /// <summary>The rock's strength against closing voids, times the game's setting (cold, dead rock holds them deeper).</summary>
+        public double VoidStrengthScale { get; set; } = 1;
+
         public List<LayerSpec> Strata { get; set; } = new List<LayerSpec>();
 
         public List<SiteSpec> Sites { get; set; } = new List<SiteSpec>();

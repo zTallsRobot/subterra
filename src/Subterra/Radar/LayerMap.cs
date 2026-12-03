@@ -779,7 +779,29 @@ namespace Subterra
             }
 
             void Annulus(double outerDepth, double innerDepth, Color colour, float lift) =>
-                Ring(s => At(outerDepth, s), s => At(innerDepth, s), colour, lift);
+                Ring(s => Over(outerDepth, s), s => Over(innerDepth, s), colour, lift);
+
+            // Over an ocean, the layers above it lie between the ground and the ocean's ceiling (Lucas, on Minmus: a contact that
+            // followed the relief ran down into the smooth ceiling and merged with it): a depth is its share of the ice over the
+            // ocean there, so the relief fades into the ceiling's shape instead of cutting through it; a contact deeper than the
+            // ceiling at that latitude lies in the ocean (hidden) or under it, never over it. [Claude, revisar]
+            double Over(double depth, int s)
+            {
+                if (ocean == null || depth <= 0)
+                {
+                    return At(depth, s);
+                }
+
+                double ceiling = Math.Min(ocean.CeilingRadius(Latitude(s)), ground[s]);
+                double ceilingDepth = r - ocean.CeilingRadius(Latitude(s));
+                return depth < ceilingDepth
+                    ? ground[s] - (ground[s] - ceiling) * depth / ceilingDepth
+                    : Math.Min(At(depth, s), ceiling);
+            }
+
+            // Inside the ocean (between its ceiling and floor): a contact there is under the water, not drawn over it.
+            bool InOcean(double radius, int s) =>
+                ocean != null && radius < ocean.CeilingRadius(Latitude(s)) - 1 && radius > ocean.FloorRadius(Latitude(s)) + 1;
 
             // The ocean as the game has it (Lucas: the ocean bands looked ragged): its ceiling and floor are smooth shells that
             // change only with latitude, not depths under the ground.
@@ -825,7 +847,7 @@ namespace Subterra
 
                 if (b.IsOcean && ocean != null)
                 {
-                    Ring(s => ocean.CeilingRadius(Latitude(s)), s => ocean.FloorRadius(Latitude(s)), b.Colour, 0.02f);
+                    Ring(s => Math.Min(ocean.CeilingRadius(Latitude(s)), ground[s]), s => ocean.FloorRadius(Latitude(s)), b.Colour, 0.02f);
                 }
                 else if (UnderOcean(b))
                 {
@@ -855,8 +877,10 @@ namespace Subterra
                 }
                 else if (b.Bottom < r - 1 && !(ocean != null && Math.Abs(b.Bottom - oceanFloorDepth) < 1))
                 {
-                    // (A layer ending at the ocean's floor: that line is the ocean's own.)
-                    Annulus(b.Bottom - px, b.Bottom + px, line, 0.04f);
+                    // (A layer ending at the ocean's floor: that line is the ocean's own.) None inside the ocean.
+                    double bottom = b.Bottom;
+                    Ring(s => { double c = Over(bottom, s); return InOcean(c, s) ? c : c + px; },
+                        s => { double c = Over(bottom, s); return InOcean(c, s) ? c : c - px; }, line, 0.04f);
                 }
             }
 

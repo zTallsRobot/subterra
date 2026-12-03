@@ -19,6 +19,10 @@ SUBTERRA_BODY:NEEDS[$1]
 	idPrefix = $3
 	caveScienceMultiplier = 1.5
 	siteScienceMultiplier = 2.0
+EOF
+  # Body-level keys a body needs (EXTRA, e.g. Slate's maxCaveDepth), before its nodes.
+  [ -n "${EXTRA:-}" ] && printf "$EXTRA"
+  cat <<EOF
 	GEOTHERM
 	{
 		surfaceMeanTemp = $4
@@ -131,22 +135,53 @@ shell() { # top lid iceBottom floorBottom
   ices
   printf '}\n'; } | write OPM Ovok
 
-# Slate: a big rocky moon like ours: maria, a volcanic chaos, highlands of anorthosite, ice in the polar cold traps.
-{ head_pack OPM Slate SL 95 "a large rocky moon: highland anorthosite, basalt seas with lava tubes, a volcanic chaos, rifts in its valleys, an olivine mantle and an iron core"
+# Slate (Lucas, 2026-11-21, notes "Slate (OPM): rastros de un océano antiguo"): its lore says it had air and lost it in a
+# cataclysm, so it keeps the traces of a lost ocean: old karst dissolved by water that is gone, salt and gypsum where the
+# sea dried, fossil sea floors of banded sediments with mineral veins, petrified hydrothermal chimneys, pockets of brine
+# that survived deep down; and of the cataclysm: deep impact fractures, buried impact melt, a cavern opened by the shock.
+# Its caves are the deepest and most varied of the system (karst, tubes, fissures, collapse vaults; more giant vaults and
+# narrow passages than elsewhere, levels joined by shafts), deeper than Tylo's, a few into the mantle: Slate is dead, its
+# inside cold and solid, and cold rock holds voids deeper (voidStrengthScale; realism would close them at 10-20 km with
+# its gravity, so this is the lore's exception). The crust is a Moon-like 16 km (about 3 % of the radius), so the deepest
+# shafts reach the mantle. No partial melt left: no asthenosphere, a small liquid outer core. [Claude, revisar]
+{ EXTRA='	maxCaveDepth = 20000
+	voidStrengthScale = 2.5
+' head_pack OPM Slate SL 95 "a large dead rocky moon that lost its air and sea in a cataclysm: fossil sea floors, salt and brine, old karst, lava tubes, impact fractures, the deepest caves of the system reaching its cold mantle"
   layer PolarIce 8 2000 0.35 0.95 3 "0.70,0.74,0.80" "Poles" "Water:0.04"
   layer ImpactMeltBreccia 8 1500 0.55 2.9 4 "0.34,0.32,0.31" "Dorian Crater, Impact Craters"
-  regolith 8
-  layer MareBasalt 8 2500 0.6 3.1 4 "0.36,0.35,0.34" "Northern Sea, Southern Sea, Eudae Bay, Robau Bay, Kowgan Archipelago, Northern Islands, Southern Islands"
+  # The old sea basins: salt and gypsum over the fossil sea floor, over the basalt of the basins' floors.
+  seas="Northern Sea, Southern Sea, Eudae Bay, Robau Bay, Kowgan Archipelago, Northern Islands, Southern Islands"
+  layer Evaporites 8 600 0.35 2.2 4 "0.80,0.76,0.66" "$seas" "Water:0.01"
+  layer FossilSeafloor 600 2500 0.5 2.5 4 "0.58,0.52,0.42" "$seas" "Water:0.02"
+  layer MareBasalt 2500 5000 0.6 3.1 4 "0.36,0.35,0.34" "$seas"
   layer VolcanicBasalt 8 3000 0.65 3.0 6 "0.30,0.28,0.27" "Orodruin Chaos, Mount Nehelennia"
-  layer AnorthositeBreccia 8 8000 0.55 2.8 3 "0.62,0.61,0.58"
-  layer Megaregolith 8000 30000 0.65 2.9 3 "0.50,0.49,0.46"
-  layer LowerCrust 30000 60000 0.75 3.0 3 "0.45,0.43,0.40"
-  layer LithosphericMantle 60000 250000 0.85 3.3 4 "0.44,0.48,0.32"
-  layer Asthenosphere 250000 330000 0.6 3.3 3 "0.55,0.30,0.18"
-  layer LowerMantle 330000 410000 0.9 3.4 7 "0.42,0.30,0.22"
+  # River valleys of the wet age: layers of sediment the rivers laid down.
+  layer LayeredSediments 8 1500 0.4 2.3 4 "0.62,0.54,0.44" "Augustus Valley, Tygoo Valley" "Water:0.01"
+  regolith 8
+  layer AnorthositeBreccia 8 4000 0.55 2.8 3 "0.62,0.61,0.58"
+  layer Megaregolith 4000 9000 0.65 2.9 3 "0.50,0.49,0.46" "*" "Water:0.01"
+  layer LowerCrust 9000 16000 0.75 3.0 3 "0.45,0.43,0.40"
+  layer LithosphericMantle 16000 250000 0.88 3.3 3 "0.44,0.48,0.32"
+  layer LowerMantle 250000 410000 0.92 3.5 5 "0.42,0.30,0.22"
   layer CoreMantleBoundary 410000 420000 0.95 5.0 10 "0.40,0.20,0.14"
-  layer OuterCore 420000 500000 0.5 7.0 2 "0.72,0.40,0.16"
-  layer InnerCore 500000 540000 0.98 8.0 1 "0.80,0.62,0.36"
+  layer OuterCore 420000 450000 0.5 7.0 2 "0.72,0.40,0.16"
+  layer InnerCore 450000 540000 0.98 8.0 1 "0.80,0.62,0.36"
+  printf '\t}\n'
+  # The Abyss: from a doline in an old bay down through karst halls, shafts and vaults to the mantle, 18 km down.
+  bsite SlateAbyss "Eudae Bay" 1
+  bnode 540000 -20 30 0 0 40 60 30 skylight 25
+  bnode 540000 -20 30 600 200 300 150 80 chamber
+  bnode 540000 -20 30 750 250 1500 40 40
+  bnode 540000 -20 30 900 500 2000 250 120 chamber
+  bnode 540000 -20 30 1150 600 4500 40 40
+  bnode 540000 -20 30 1400 900 5000 400 250 chamber
+  bnode 540000 -20 30 1800 1000 8000 40 40
+  bnode 540000 -20 30 2100 1300 9000 300 150 chamber
+  bnode 540000 -20 30 2600 1400 13000 40 40
+  bnode 540000 -20 30 2900 1700 14000 250 120 chamber
+  bnode 540000 -20 30 3400 1800 17000 40 40
+  bnode 540000 -20 30 3700 2100 18000 150 80 end
+  for i in 0 1 2 3 4 5 6 7 8 9 10; do edge $i $((i + 1)) 0.3 0.1; done
   printf '\t}\n'
   # A great lava tube down the flank of Mount Nehelennia: a collapse skylight, two halls, a sealed end.
   bsite SlateNehelenniaTube "Mount Nehelennia" 2
@@ -157,18 +192,40 @@ shell() { # top lid iceBottom floorBottom
   bnode 540000 15 -40 6000 3000 130 80 40 end
   for i in 0 1 2 3; do edge $i $((i + 1)) 0.4 0.05; done
   printf '\t}\n'
+  # Brine that survived: a pocket of the old sea's water, salty and dark, kilometres under a basin; sealed.
+  bsite SlateBrinePocket "Southern Sea" 3
+  bnode 540000 -40 -120 0 0 4500 1600 200 lake "" "" "0.30,0.24,0.14"
+  printf '\t}\n'
+  # Petrified chimneys of the old sea floor's hot springs, in a hall inside the fossil sea floor; sealed.
+  bsite SlateFossilVents "Northern Sea" 2
+  bnode 540000 40 60 0 0 2000 220 90 chamber
+  bnode 540000 40 60 300 200 2100 120 60 end
+  edge 0 1 0.3 0.1
+  printf '\t}\n'
+  # The Shock Cavern: a vault the cataclysm's impact tore open under Dorian Crater; sealed.
+  bsite SlateShockCavern "Dorian Crater" 0
+  bnode 540000 0 0 0 0 3000 500 300 chamber
+  printf '\t}\n'
   # A geode under a crater's floor: water once moved through the shattered rock and lined a void with crystals; sealed.
   bsite SlateCraterGeode "Impact Craters" 3
   bnode 540000 -30 100 0 0 60 50 35 geode
   printf '\t}\n'
-  field SlateLavaTubes lava "Northern Sea, Southern Sea, Eudae Bay, Robau Bay, Orodruin Chaos, Mount Nehelennia" 1.5 "20, 250" "1000, 12000" "15, 120" "1500, 5000" 0.4 0.15 0.5 124
-  field SlateRifts fissure "Augustus Valley, Tygoo Valley, Gorgoroth Plateau, Dagorlad Region" 1 "10, 60" "1000, 6000" "20, 150" "1500, 4000" 0.5 0.25 0.5 125
+  field SlateKarst karst "$seas, Augustus Valley, Tygoo Valley" 2 "8, 120" "1000, 8000" "20, 3000" "1500, 5000" 0.5 0.25 0.5 124 0.15 "0.30,0.24,0.14"
+  field SlateLavaTubes lava "Orodruin Chaos, Mount Nehelennia, Northern Sea, Southern Sea" 1.5 "20, 250" "1000, 12000" "15, 120" "1500, 5000" 0.4 0.15 0.5 125
+  field SlateRifts fissure "Dorian Crater, Impact Craters, Augustus Valley, Tygoo Valley, Gorgoroth Plateau, Dagorlad Region" 1.5 "10, 80" "1000, 8000" "20, 8000" "1500, 4000" 0.5 0.25 0.5 143
+  # Deep collapse vaults all over, hidden (found by radar, reached by drilling): giant rooms and narrow links.
+  field SlateDeepVaults karst "$seas, Augustus Valley, Tygoo Valley, Gorgoroth Plateau, Dagorlad Region, Muil Hills, Impact Craters, Dorian Crater" 0.5 "20, 500" "1500, 10000" "3000, 15000" "5000, 20000" 0.4 0.6 1 144
   rocks
   scatter LavaDrips "Subterra/Props/Lavacicle01" ceiling "TubeGallery, TubeChamber, TubeBranch" 0.6 "0.5, 1.5" 1 false
+  scatter Dripstone "Subterra/Props/Stalagmite01" floor "TubeGallery, TubeChamber" 0.3 "0.5, 3" 0 true 0.03 0.4 2 0.1
+  scatter FossilChimneys "Subterra/Props/Stalagmite01" floor "TubeChamber" 3 "3, 12" 0 true 0.05 -1 1.5 0.1 "SlateFossilVents"
+  scatter BrineSalt "Subterra/Props/SaltCubes01" floor "SubglacialLake" 0.8 "0.3, 2" 0 false 0.05 0.35 1.5 0.15 "SlateBrinePocket"
   geodes
   rule Water "" PolarIce 3 ""
+  rule Water "" FossilSeafloor 2 ""
   rule Ore TubeChamber "" 1.5 ""
   printf '}\n'; } | write OPM Slate
+
 
 # Tekto: like Titan. Organic sediments and lakes of methane on a crust of methane clathrate (ice that holds methane in its
 # cages, the store that keeps its air supplied), warm ice under it, an ocean of water and ammonia some 10-14 km down,
@@ -194,6 +251,7 @@ shell() { # top lid iceBottom floorBottom
   bnode 280000 0 0 0 0 150 60 40 geode
   printf '\t}\n'
   field TektoKarst karst "Tande Region, Pozine Region, Mammon Region, Det Region, Adnomimon Region, Dis Region, Sylandro Region, Witvoogd Peninsula, Malebolge Peninsula" 2 "8, 60" "500, 4000" "10, 80" "1500, 4000" 0.5 0.2 0.5 126 0.3 "0.34,0.22,0.06"
+  field TektoConduits conduit "Mount Avaritia, Sarbian Islands, Belial Island, Rhat Island" 2 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 147
   field TektoRifts fissure "Polar Rifts" 3 "10, 50" "1000, 5000" "20, 120" "1500, 4000" 0.5 0.2 0.5 127
   ices
   scatter TholinDrifts "Subterra/Props/DustDrift01" floor "TubeGallery, TubeChamber, TubeBranch" 0.5 "0.5, 2" 0.9 false 0.03 0.4 1.5 0.2
@@ -203,12 +261,14 @@ shell() { # top lid iceBottom floorBottom
   printf '}\n'; } | write OPM Tekto
 
 # --- Urlum's moons (about 67 K) ---------------------------------------------------------------------------------------
-# Polta: like Ariel: canyons and a labyrinth of graben, plains of ammonia-rich cryolava, maybe a thin ocean left deep down.
-{ head_pack OPM Polta PT 67 "an icy moon like Ariel: a labyrinth of rifts, plains of ammonia-rich cryolava, a thick ice shell over a thin ocean, rock below"
-  layer AmmoniaIce 20 2000 0.35 0.95 0.8 "0.74,0.74,0.70" "Arsonide Plains, Salcedo Plains, Falkor Plains" "Water:0.03;Ammonia:0.03"
+# Polta (notes: the best candidate of the system): Urlum's tides keep it warm, so as Europa: thin ice (a few km) over an
+# ocean, smooth swirled plains of ammonia-rich cryolava, lakes perched in the ice under them, hot springs on the ocean
+# floor. [Claude, revisar]
+{ head_pack OPM Polta PT 67 "a tidally warmed icy moon like Europa and Ariel: thin ice over an ocean with hot springs, lakes perched in the ice, swirled plains of cryolava, a labyrinth of rifts, rock below"
+  layer AmmoniaIce 20 1500 0.35 0.95 0.8 "0.74,0.80,0.74" "Arsonide Plains, Salcedo Plains, Falkor Plains" "Water:0.03;Ammonia:0.03"
   iceRegolith 20
-  shell 20 34000 90000 100000
-  layer RockyMantle 100000 190000 0.85 3.0 3 "0.46,0.36,0.26"
+  shell 20 2000 20000 30000
+  layer RockyMantle 30000 190000 0.85 3.0 3 "0.46,0.36,0.26"
   layer IronCore 190000 220000 0.95 5.0 1.5 "0.62,0.42,0.22"
   printf '\t}\n'
   # Jareth Labyrinth: slots opened along crossing faults, rooms where they meet.
@@ -219,12 +279,17 @@ shell() { # top lid iceBottom floorBottom
   bnode 220000 -10 20 900 -700 110 20 50 end
   edge 0 1 0.1 0.1; edge 1 2 0.1 0.1; edge 1 3 0.1 0.1
   printf '\t}\n'
+  # A lake perched in the ice under the swirled plains (as under Europa's chaos), giving itself away by a vent.
+  bsite PoltaSwirlLake "Falkor Plains" 2
+  bnode 220000 20 -60 0 0 1200 1400 160 lake 12 "" "0.06,0.16,0.18"
+  printf '\t}\n'
   field PoltaRifts fissure "Eidilleg Valley, Jareth Labyrinth" 3 "8, 50" "800, 5000" "15, 120" "1500, 4000" 0.5 0.25 0.5 128
-  field PoltaConduits conduit "Arsonide Plains, Salcedo Plains, Falkor Plains" 1 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 129
+  field PoltaConduits conduit "Arsonide Plains, Salcedo Plains, Falkor Plains" 1.5 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 129
   ices
   rule Water "" WaterIce 2 ""
-  ocean 75000 85000 5000 1000 255 "0.05, 0.10, 0.16"
+  ocean 2000 5000 15000 1020 270 "0.05, 0.14, 0.16" '\t\t// Hot springs on its floor (the notes: the likeliest place for life). [Claude, revisar]\n\t\tventChance = 0.6\n\t\ttowerChance = 0.25\n\t\ttowerLength = 150\n\t\tpillarChance = 0.2\n\t\tpillarRadius = 120\n'
   printf '}\n'; } | write OPM Polta
+
 
 # Priax: a small icy moon; the leading side cratered, the trailing side darkened by dust; pit-crater chains over tubes.
 { head_pack OPM Priax PX 67 "a small icy moon: a dark dust coat on its trailing side, pit-crater chains over hollow tubes, fractured and dirty ice, a rocky core"
@@ -249,16 +314,26 @@ shell() { # top lid iceBottom floorBottom
   ices
   printf '}\n'; } | write OPM Priax
 
-# Wal: dark and mountainous, like Titania: great rift valleys, a pit chain, a thin ocean left under its ice.
-{ head_pack OPM Wal WL 67 "a dark moon like Titania: rift valleys and a pit chain, an icy crust, warm ice over a thin ocean, a rocky mantle and an iron core"
+# Wal (notes: walnut-shaped, an equatorial ridge raised by Tal's tides, as Iapetus): cracks and ice caves along the ridge;
+# no ocean now: the old one froze (an ice of refrozen water and ammonia). Dark like Iapetus's leading side. [Claude, revisar]
+{ head_pack OPM Wal WL 67 "a dark walnut-shaped moon like Iapetus: cracks and ice caves along its equatorial ridge, rift valleys and a pit chain, an icy crust over an ocean frozen long ago, rock and iron below"
   layer DarkDustCoat 0 4 0.15 1.3 0.5 "0.28,0.26,0.25"
   regolith 10
   layer IcyCrust 10 14000 0.45 1.8 2 "0.56,0.55,0.53" "*" "Water:0.02"
-  layer ConvectiveIce 14000 40000 0.4 1.0 1.5 "0.58,0.62,0.66" "*" "Water:0.03"
+  layer RefrozenOcean 14000 40000 0.45 0.95 0.8 "0.62,0.66,0.70" "*" "Water:0.04;Ammonia:0.02"
   layer Serpentinite 40000 55000 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
   layer RockyMantle 55000 300000 0.85 3.0 3 "0.46,0.36,0.26"
   layer OuterCore 300000 335000 0.5 7.0 2 "0.72,0.40,0.16"
   layer InnerCore 335000 370000 0.98 8.0 1 "0.80,0.62,0.36"
+  printf '\t}\n'
+  # The Ridge Caves: cracks opened along the crest of the equatorial ridge as it rose, their tops near the ground.
+  bsite WalRidgeCaves "Gault Mountains" 3
+  bnode 370000 0 60 0 0 30 20 50 skylight 8
+  bnode 370000 0 60 0 900 90 60 80 chamber
+  bnode 370000 0 60 0 2000 140 20 60
+  bnode 370000 0 60 0 3000 180 80 70 chamber
+  bnode 370000 0 60 0 3800 200 20 40 end
+  for i in 0 1 2 3; do edge $i $((i + 1)) 0.1 0.1; done
   printf '\t}\n'
   bsite WalChronisterRift "Chronister Valley" 2
   bnode 370000 30 120 0 0 40 20 60 skylight 9
@@ -273,12 +348,13 @@ shell() { # top lid iceBottom floorBottom
   bnode 370000 -20 -100 2400 150 80 50 30 end
   for i in 0 1 2; do edge $i $((i + 1)) 0.1 0.05; done
   printf '\t}\n'
-  field WalRifts fissure "Chronister Valley, Misucat Valley, Boreth Mountains, Gault Mountains, Pandro Mountains" 1.5 "10, 60" "1000, 6000" "20, 150" "1500, 4000" 0.5 0.25 0.5 132
+  field WalRidge fissure "Boreth Mountains, Gault Mountains, Pandro Mountains" 3 "10, 60" "1000, 6000" "20, 150" "1000, 3000" 0.5 0.3 0.4 145
+  field WalRifts fissure "Chronister Valley, Misucat Valley" 1.5 "10, 60" "1000, 6000" "20, 150" "1500, 4000" 0.5 0.25 0.5 132
   field WalCatenae lava "Manark Crater Chain" 8 "15, 80" "1000, 6000" "20, 100" "500, 1200" 0.2 0.1 0.2 133
   rocks
   ices
-  ocean 30000 36000 4000 1000 255 "0.04, 0.09, 0.14"
   printf '}\n'; } | write OPM Wal
+
 
 # Tal: the shard of a dead world's iron core (OPM: rich in metal ores, shines like metal).
 { head_pack OPM Tal TL 67 "a 22 km shard of iron core like 16 Psyche: frosted metal dust, a metal-and-rock breccia, iron-nickel with pockets of pallasite"
@@ -296,9 +372,18 @@ shell() { # top lid iceBottom floorBottom
   printf '\tTUBE_SITE\n\t{\n\t\tname = TalPallasiteGeode_2\n\t\tdisplayName = #Subterra_Site_TalPallasiteGeode\n'
   node -40 100 4800 50 35 geode
   printf '\t}\n'
+  # The Widmanstätten Cavern (the notes: Tal's own sign): a void where the metal shrank as it cooled, its walls the
+  # iron-nickel's crossing plates grown huge, like a geode of metal; sealed. [Claude, revisar]
+  bsite TalWidmanstattenCavern "Sigley Region" 2
+  bnode 22000 50 0 0 0 4500 160 70 chamber
+  bnode 22000 50 0 200 150 4700 80 40 end
+  edge 0 1 0.3 0.1
+  printf '	}
+'
   field TalCracks fissure "Dunrana Region, Sigley Region" 8 "5, 30" "400, 2000" "10, 80" "800, 2000" 0.4 0.3 0.5 134
   rocks
   geodes
+  scatter MetalPlates "Subterra/Props/GeodeCrystal02, Subterra/Props/GeodeCrystal03" wall "TubeChamber" 4 "1, 5" 1 false 0.02 -1 1.5 0 "TalWidmanstattenCavern"
   rule MetallicOre "" IronNickel 3 ""
   rule Ore "" Mesosiderite 2 ""
   printf '}\n'; } | write OPM Tal
@@ -317,8 +402,8 @@ shell() { # top lid iceBottom floorBottom
   # A geyser's root: sunlight through clear nitrogen ice warms the dark dust under it; the gas gathers in a hollow and
   # bursts up a vent.
   bsite ThatmoGeyserRoot "Kadavo Plains" 3
-  bnode 286000 -30 10 0 0 20 20 20 skylight 5
-  bnode 286000 -30 10 150 60 60 40 25 chamber
+  bnode 286000 -75 10 0 0 20 20 20 skylight 5
+  bnode 286000 -75 10 150 60 60 40 25 chamber
   edge 0 1 0.3 0.1
   printf '\t}\n'
   field ThatmoConduits conduit "Kadavo Plains, Dathomir Plains, Chuchito Plains" 1 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 135
@@ -327,12 +412,13 @@ shell() { # top lid iceBottom floorBottom
   ocean 20000 30000 20000 1030 255 "0.04, 0.09, 0.14" '\t\ttowerChance = 0.2\n\t\ttowerLength = 150\n'
   printf '}\n'; } | write OPM Thatmo
 
-# Nissee: small and dark, like Nereid; one huge crater shattered it deep.
-{ head_pack OPM Nissee NS 52 "a small dark icy moon like Nereid: a dark dust coat, ice breccia under its craters, fractured and dirty ice, a rocky core"
+# Nissee (notes: its surface looks like marble, as Nereid): ice veined light and dark like marble, and a small karst in
+# it as a curiosity; a vault under its great crater. [Claude, revisar]
+{ head_pack OPM Nissee NS 52 "a small dark icy moon like Nereid: ice veined like marble with a small karst in it, ice breccia under its craters, a vault under Maximus Crater, a rocky core"
   layer DarkDustCoat 0 5 0.15 1.3 0.5 "0.30,0.28,0.27"
   layer IcyBreccia 50 3000 0.4 1.1 0.5 "0.50,0.50,0.52" "Maximus Crater, Companion Craters, Young Craters"
   iceRegolith 50
-  layer FracturedIce 50 5000 0.3 0.8 0.5 "0.54,0.52,0.50" "*" "Water:0.02"
+  layer MarbledIce 50 5000 0.35 0.95 0.5 "0.62,0.60,0.62" "*" "Water:0.02"
   layer DirtyIce 5000 22000 0.35 1.0 0.5 "0.50,0.48,0.46" "*" "Water:0.02"
   layer RockyCore 22000 30000 0.6 1.8 0.3 "0.44,0.42,0.40"
   printf '\t}\n'
@@ -341,9 +427,19 @@ shell() { # top lid iceBottom floorBottom
   bnode 30000 0 0 300 100 400 90 60 chamber
   edge 0 1 0.4 0.15
   printf '\t}\n'
-  field NisseeVoids rubble "Maximus Crater, Companion Craters, Ancient Craters, Young Craters, Poles, Valerian Region" 8 "8, 40" "400, 1500" "20, 150" "800, 2000" 0.5 0.3 0.6 137
+  # The Marble Caves: narrow winding passages on two levels in the veined ice, a room where they meet.
+  bsite NisseeMarbleCaves "Valerian Region" 1
+  bnode 30000 30 90 0 0 20 20 25 skylight 6
+  bnode 30000 30 90 200 100 60 25 40
+  bnode 30000 30 90 350 250 80 60 50 chamber
+  bnode 30000 30 90 500 200 130 20 30 end
+  edge 0 1 0.6 0.15; edge 1 2 0.6 0.15; edge 2 3 0.6 0.15
+  printf '\t}\n'
+  field NisseeKarst karst "Valerian Region, Ancient Craters, Poles" 6 "8, 40" "400, 1500" "15, 100" "800, 2000" 0.5 0.3 0.5 137
+  field NisseeVoids rubble "Maximus Crater, Companion Craters, Young Craters" 6 "8, 40" "400, 1500" "20, 150" "800, 2000" 0.5 0.3 0.6 146
   ices
   printf '}\n'; } | write OPM Nissee
+
 
 # Plock: like Pluto: a basin of nitrogen ice flowing in cells (Sputnik), methane ice on its mountains, dark tholin plains,
 # a cryovolcano among its foothills (Wright Mons), an ocean under the basin, rock below.

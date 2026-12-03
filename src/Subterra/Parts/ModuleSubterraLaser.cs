@@ -218,7 +218,7 @@ namespace Subterra
             double depth = Math.Max(0, KspSampler.SurfaceRadius(body, lat, lon) - target.Length);
             string biome = KspSampler.Biome(body, lat, lon);
             LayerSpec layer = runtime.Strata.LayerAt(depth, biome);
-            double limit = DrillMath.VoidLimit(Settings.Current.VoidStrengthMPa, layer?.Density ?? 2.7, body.gravParameter / (body.Radius * body.Radius));
+            double limit = DrillMath.VoidLimit(Settings.Current.VoidStrengthMPa * runtime.Spec.VoidStrengthScale, layer?.Density ?? 2.7, body.gravParameter / (body.Radius * body.Radius));
             if (depth > limit && !ModuleSubterraCoreDrill.FreeBlasting)
             {
                 uiStatus = Localizer.Format("#Subterra_Borer_TooDeep", limit.ToString("F0"));

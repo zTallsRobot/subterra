@@ -27,6 +27,9 @@ namespace Subterra.Core.Config
         public const double MinFieldLength = 400;
         public const double MinRoofDepth = 1;
         public const double MaxRoofDepth = 5000;
+
+        /// <summary>The deepest caves by default (m), and the most a body may allow (maxCaveDepth).</summary>
+        public const double DefaultMaxCaveDepth = 5000, MostCaveDepth = 30000;
         public const double MinSkylightSpacing = 500;
         public const double MaxFieldDistance = 100000;
 
@@ -47,6 +50,9 @@ namespace Subterra.Core.Config
             spec.IdPrefix = string.IsNullOrEmpty(prefix) ? DefaultPrefix(body) : prefix;
             spec.CaveScienceMultiplier = r.Double(node, "caveScienceMultiplier", 1.5);
             spec.SiteScienceMultiplier = r.Double(node, "siteScienceMultiplier", 2.0);
+            spec.MaxCaveDepth = Clamp(r.Double(node, "maxCaveDepth", DefaultMaxCaveDepth), DefaultMaxCaveDepth, MostCaveDepth, r, "maxCaveDepth");
+            spec.VoidStrengthScale = Clamp(r.Double(node, "voidStrengthScale", 1), 0.1, 10, r, "voidStrengthScale");
+            r.MaxDepth = spec.MaxCaveDepth;
 
             CfgNode geotherm = node.GetNode("GEOTHERM");
             if (geotherm != null)
@@ -410,7 +416,7 @@ namespace Subterra.Core.Config
                 return null;
             }
 
-            n.Depth = Clamp(n.Depth, 0, 5000, r, "depth");
+            n.Depth = Clamp(n.Depth, 0, r.MaxDepth, r, "depth");
             if (n.Feature == NodeFeature.Lake)
             {
                 n.Width = Clamp(n.Width, MinLakeWidth, MaxLakeWidth, r, "width");
@@ -465,7 +471,7 @@ namespace Subterra.Core.Config
             field.Width = r.Range(node, "width", field.Width);
             field.Width = new Range(Math.Max(MinWidth, field.Width.Min), Math.Min(MaxWidth, Math.Max(MinWidth, field.Width.Max)));
             field.Length = ClampRange(r.Range(node, "length", field.Length), field.Length, MinFieldLength, MaxFieldDistance, r, "length");
-            field.RoofDepth = ClampRange(r.Range(node, "roofDepth", field.RoofDepth), field.RoofDepth, MinRoofDepth, MaxRoofDepth, r, "roofDepth");
+            field.RoofDepth = ClampRange(r.Range(node, "roofDepth", field.RoofDepth), field.RoofDepth, MinRoofDepth, Math.Max(MaxRoofDepth, r.MaxDepth), r, "roofDepth");
             field.SkylightSpacing = ClampRange(r.Range(node, "skylightSpacing", field.SkylightSpacing), field.SkylightSpacing, MinSkylightSpacing, MaxFieldDistance, r, "skylightSpacing");
             field.BranchChance = Clamp(r.Double(node, "branchChance", field.BranchChance), 0, 1, r, "branchChance");
             field.ChamberChance = Clamp(r.Double(node, "chamberChance", field.ChamberChance), 0, 1, r, "chamberChance");
@@ -732,7 +738,10 @@ namespace Subterra.Core.Config
                 this.warnings = warnings;
             }
 
-            public Reader Sub(string name) => new Reader(context + " > " + name, warnings);
+            public Reader Sub(string name) => new Reader(context + " > " + name, warnings) { MaxDepth = MaxDepth };
+
+            /// <summary>The body's deepest caves (maxCaveDepth), carried down to its sites and fields.</summary>
+            public double MaxDepth { get; set; } = DefaultMaxCaveDepth;
 
             /// <summary>"r, g, b" as three floats; null (with a warning) if it is not.</summary>
             public float[] Colour(string text, string key)
