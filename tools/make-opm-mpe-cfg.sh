@@ -48,9 +48,11 @@ write() { # pack body
   layer Rubble 0 6000 0.3 1.0 0 "0.62,0.62,0.64"
   foot; } | write OPM Hale
 
-{ head_pack OPM Ovok OV 95 "a 26 km egg of dirty ice, too small to sort itself"
+{ head_pack OPM Ovok OV 95 "a 26 km egg of ice: a crust shattered by impacts, compacted dirty ice inside, rock and ice mixed at its heart"
   iceRegolith 150
-  layer DirtyIce 150 26000 0.35 1.0 0.5 "0.60,0.58,0.55"
+  layer FracturedIce 150 4000 0.3 0.8 0.5 "0.66,0.66,0.66"
+  layer DirtyIce 4000 20000 0.35 1.0 0.5 "0.60,0.58,0.55"
+  layer IceRockMix 20000 26000 0.5 1.6 0.3 "0.50,0.48,0.45"
   foot; } | write OPM Ovok
 
 { head_pack OPM Slate SL 95 "a large rocky moon: an anorthosite highland crust, basalt seas, an olivine mantle and an iron core"
@@ -86,10 +88,12 @@ write() { # pack body
   layer IronCore 190000 220000 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write OPM Polta
 
-{ head_pack OPM Priax PX 67 "a small icy moon, dirty ice round a little rock"
+{ head_pack OPM Priax PX 67 "a small icy moon: a fractured crust, dirty ice and a rocky core"
   iceRegolith 30
-  layer DirtyIce 30 60000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"
-  layer RockyCore 60000 74000 0.6 1.6 0.3 "0.44,0.42,0.40"
+  layer FracturedIce 30 8000 0.3 0.8 0.5 "0.66,0.66,0.66" "*" "Water:0.03"
+  layer DirtyIce 8000 50000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"
+  layer IceRockMix 50000 60000 0.5 1.6 0.3 "0.50,0.48,0.45"
+  layer RockyCore 60000 74000 0.6 1.8 0.3 "0.44,0.42,0.40"
   foot; } | write OPM Priax
 
 { head_pack OPM Wal WL 67 "a dark moon of mountains and valleys: an icy crust over a rocky mantle and an iron core"
@@ -99,8 +103,11 @@ write() { # pack body
   layer IronCore 300000 370000 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write OPM Wal
 
-{ head_pack OPM Tal TL 67 "a 22 km captured rock, a rubble pile"
-  layer Rubble 0 22000 0.3 1.2 0 "0.56,0.54,0.52"
+{ head_pack OPM Tal TL 67 "a 22 km captured rock: regolith, a shattered megaregolith, porous rubble and a compacted interior"
+  regolith 20
+  layer Megaregolith 20 3000 0.45 2.2 1 "0.50,0.48,0.46"
+  layer Rubble 3000 15000 0.3 1.6 0.5 "0.56,0.54,0.52"
+  layer RockyCore 15000 22000 0.6 2.4 0.5 "0.46,0.44,0.42"
   foot; } | write OPM Tal
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -114,9 +121,11 @@ write() { # pack body
   layer IronCore 250000 286000 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write OPM Thatmo
 
-{ head_pack OPM Nissee NS 52 "a small dark icy moon"
+{ head_pack OPM Nissee NS 52 "a small dark icy moon: a fractured crust over dirty ice and a rocky core"
   iceRegolith 50
-  layer DirtyIce 50 30000 0.35 1.0 0.5 "0.50,0.48,0.46" "*" "Water:0.02"
+  layer FracturedIce 50 5000 0.3 0.8 0.5 "0.54,0.52,0.50" "*" "Water:0.02"
+  layer DirtyIce 5000 22000 0.35 1.0 0.5 "0.50,0.48,0.46" "*" "Water:0.02"
+  layer RockyCore 22000 30000 0.6 1.8 0.3 "0.44,0.42,0.40"
   foot; } | write OPM Nissee
 
 { head_pack OPM Plock PL 47 "a dwarf planet like Pluto: a basin of nitrogen ice, dark tholin plains, a water-ice mantle over a big rocky core"
@@ -146,11 +155,12 @@ write() { # pack body
   layer IronCore 48000 69000 0.95 7.0 1.5 "0.62,0.42,0.22"
   foot; } | write MPE Vant
 
-{ head_pack MPE Zore ZR 161 "a metal-rich world, a core stripped of most of its mantle: its lowlands bare metal"
+{ head_pack MPE Zore ZR 161 "a metal-rich world, a core stripped of most of its mantle: its lowlands bare metal, a thin rocky remnant elsewhere"
   layer MetalPlains 0 3000 0.85 7.2 1 "0.62,0.60,0.56" "MetalLowlands" "Ore:0.06;MetallicOre:0.05"
   regolith 10
-  layer Megaregolith 10 3000 0.45 2.6 2 "0.48,0.46,0.44"
-  layer IronCore 3000 34500 0.95 7.2 1 "0.62,0.42,0.22" "*" "Ore:0.04;MetallicOre:0.03"
+  layer Megaregolith 10 2000 0.45 2.6 2 "0.48,0.46,0.44"
+  layer LithosphericMantle 2000 6000 0.85 3.3 3 "0.44,0.48,0.32"
+  layer IronCore 6000 34500 0.95 7.2 1 "0.62,0.42,0.22" "*" "Ore:0.04;MetallicOre:0.03"
   foot; } | write MPE Zore
 
 { head_pack MPE Ervo EV2 81 "a cold world of glaciers and frozen oxygen lakes over an icy crust and rock"
@@ -162,11 +172,13 @@ write() { # pack body
   layer IronCore 160000 192000 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write MPE Ervo
 
-{ head_pack MPE Archae AR 81 "Ervo's moon: an icy crust cut by a great canyon, over a rocky core"
+{ head_pack MPE Archae AR 81 "Ervo's moon: a fractured icy crust cut by a great canyon, rock and ice mixed below, a rocky core"
   layer WaterIce 0 500 0.45 0.95 0.5 "0.64,0.68,0.72" "LoneGlacier"
   iceRegolith 20
-  layer IcyCrust 20 25000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
-  layer RockyCore 25000 55000 0.6 2.4 1 "0.44,0.42,0.40"
+  layer FracturedIce 20 4000 0.3 0.8 0.5 "0.62,0.62,0.62" "*" "Water:0.02"
+  layer IcyCrust 4000 25000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer IceRockMix 25000 35000 0.5 1.8 0.5 "0.50,0.48,0.45"
+  layer RockyCore 35000 55000 0.6 2.4 1 "0.44,0.42,0.40"
   foot; } | write MPE Archae
 
 { head_pack MPE Havous HV 102 "glaciers and ice fields over an icy crust, a rocky mantle and an iron core"
@@ -177,23 +189,30 @@ write() { # pack body
   layer IronCore 100000 116666 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write MPE Havous
 
-{ head_pack MPE Mracksis MR 99 "red with tholins: tholin plains and ice fields on dirty ice over a rocky core"
+{ head_pack MPE Mracksis MR 99 "red with tholins: tholin plains and ice fields on a fractured crust, dirty ice, rock and ice, a rocky core"
   layer TholinSediments 0 200 0.2 1.2 1 "0.60,0.30,0.18" "TholinField, Maria, LesserMare"
   layer WaterIce 0 800 0.45 0.95 0.5 "0.70,0.62,0.60" "IceFields, Glaciers" "Water:0.05"
   iceRegolith 20
-  layer DirtyIce 20 50000 0.35 1.0 0.5 "0.62,0.52,0.48" "*" "Water:0.03"
-  layer RockyCore 50000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
+  layer FracturedIce 20 5000 0.3 0.8 0.5 "0.66,0.58,0.56" "*" "Water:0.03"
+  layer DirtyIce 5000 42000 0.35 1.0 0.5 "0.62,0.52,0.48" "*" "Water:0.03"
+  layer IceRockMix 42000 52000 0.5 1.6 0.5 "0.52,0.46,0.42"
+  layer RockyCore 52000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
   foot; } | write MPE Mracksis
 
-{ head_pack MPE Soden SD 30 "far and frozen, like Sedna: primordial ices, untouched since the system formed, over a rocky core"
+{ head_pack MPE Soden SD 30 "far and frozen, like Sedna: a red tholin skin on volatile-rich primordial ices, water ice and a rocky core"
+  layer TholinSediments 0 5 0.2 1.2 0.3 "0.62,0.34,0.22"
   iceRegolith 20
-  layer WaterIce 20 35000 0.45 0.95 0.3 "0.62,0.60,0.62" "*" "Water:0.04;LqdMethane:0.01"
+  layer VolatileRichIce 20 6000 0.25 0.9 0.2 "0.66,0.62,0.62" "*" "LqdMethane:0.02;Water:0.02"
+  layer WaterIce 6000 35000 0.45 0.95 0.3 "0.62,0.60,0.62" "*" "Water:0.04"
   layer RockyCore 35000 61000 0.6 1.8 0.5 "0.44,0.42,0.40"
   foot; } | write MPE Soden
 
-{ head_pack MPE Crokslev CK 128 "a ringed centaur: dirty ice and piles of rubble from its outbursts"
+{ head_pack MPE Crokslev CK 128 "a ringed centaur: piles of rubble from its outbursts, volatile-rich ice under a dark crust, dirty ice, rock and ice at its heart"
   layer Rubble 0 2000 0.3 1.0 0 "0.50,0.48,0.46" "Rubble, SouthernPile"
-  layer DirtyIce 0 32500 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
+  iceRegolith 40
+  layer VolatileRichIce 40 6000 0.25 0.9 0.2 "0.56,0.54,0.52" "*" "LqdMethane:0.02;Water:0.02"
+  layer DirtyIce 6000 24000 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
+  layer IceRockMix 24000 32500 0.5 1.6 0.3 "0.48,0.46,0.43"
   foot; } | write MPE Crokslev
 
 # The smallest: one rock each (too small to have layers).
