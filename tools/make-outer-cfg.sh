@@ -151,10 +151,16 @@ echo "}"
 CANYON=(30.1221 -118.2336 30.7449 -118.2336)
 out=GameData/Subterra/Bodies/Dres/Dres.cfg; mkdir -p "$(dirname "$out")"
 {
-head_body Dres DR 150 "caves of Dres (a Ceres analogue): caves under its canyons, a salty icy crust"
+head_body Dres DR 150 "caves of Dres (a Ceres analogue): caves under its canyons, a salty icy crust, brine below"
+# As Ceres (Lucas: a subsurface ocean or brine deposits, whichever fits Ceres better): no global liquid ocean, but bright
+# salt deposits in its craters (as Occator's faculae), an icy crust thick with hydrated salts (about a tenth of the radius,
+# as Ceres's 40 km), a deep layer of brine-rich mud (what is left of an old ocean) and a brine reservoir under a crater.
+# [Claude, revisar]
+layer Evaporites 0 60 0.3 2.1 2 "0.86,0.84,0.80" "Impact Craters" "Water:0.01"
 layer Regolith 0 5 0.15 1.5 2 "0.52,0.50,0.48"
-layer IcyCrust 5 3000 0.45 1.8 2 "0.56,0.55,0.53" "*" "Water:0.02"
-layer RockyMantle 3000 95000 0.8 2.8 3 "0.46,0.44,0.42"
+layer IcyCrust 5 12000 0.45 1.8 2 "0.56,0.55,0.53" "*" "Water:0.02"
+layer BrineMudLayer 12000 20000 0.25 2.0 2 "0.36,0.32,0.26" "*" "Water:0.06"
+layer RockyMantle 20000 95000 0.8 2.8 3 "0.46,0.44,0.42"
 layer IronCore 95000 138000 0.95 5.0 2 "0.60,0.42,0.24"
 printf '\t}\n'
 site_head DresCanyonCaves
@@ -166,8 +172,16 @@ node $(along ${CANYON[@]} 0.5) 60 200 70 chamber
 node "${CANYON[2]}" "${CANYON[3]}" 50 80 35 end
 edge 0 1 0.4 0.08; edge 1 2 0.4 0.08
 printf '\t}\n'
+# The Brine Reservoir (as the one under Ceres's Occator crater): a lens of brine 5 km under a crater (the deepest a site goes), a conduit up to the
+# surface through which it reaches the crater floor and leaves its salts; moved at load into an impact crater. [Claude, revisar]
+site_head DresBrineReservoir
+printf '\t\tsnapBiome = Impact Craters\n'
+node 25 60 4800 2400 260 lake 8 "" "0.30,0.26,0.16"
+printf '\t}\n'
 field DresCanyons lava "Canyons, Midlands, Lowlands" 2 "15, 120" "800, 6000" "15, 100" "1500, 4000" 0.5 0.15 0.6 93
 common_scatters
+# Salt round the brine (sodium carbonate, as Occator's faculae). [Claude, revisar]
+scatter BrineSalt "Subterra/Props/SaltCubes01" floor "SubglacialLake" 0.8 "0.3, 2" 0 false 0.05 0.35 1.5 0.15 "DresBrineReservoir"
 echo "}"
 } > "$out"; echo "wrote $out"
 
