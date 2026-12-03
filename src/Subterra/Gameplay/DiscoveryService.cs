@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Subterra
 {
     /// <summary>
-    /// First entry into a network: a screen message and (Settings.Waypoints) a waypoint on each of its
+    /// First entry into a network: a screen message and (if the game wants them: SubterraGameParams) a waypoint on each of its
     /// skylights; the discovery is saved by <see cref="SubterraScenario"/> and the waypoints are put
     /// back when a game loads.
     /// </summary>
@@ -32,9 +32,18 @@ namespace Subterra
             return manager.Waypoints.Where(w => w.name != null && w.name.StartsWith(prefix)).ToList();
         }
 
+        private void Start()
+        {
+            GameEvents.OnGameSettingsApplied.Add(OnSettingsApplied);
+        }
+
+        // The player turned the game's waypoints on or off: put them back or take them away now.
+        private void OnSettingsApplied() => restored = false;
+
         // Waypoints not added yet come back with the discoveries when the next flight scene restores them.
         private void OnDestroy()
         {
+            GameEvents.OnGameSettingsApplied.Remove(OnSettingsApplied);
             WaypointQueue.Clear();
         }
 
@@ -111,16 +120,35 @@ namespace Subterra
             bool lake = net.Site != null && net.Site.Nodes.Exists(n => n.Feature == Subterra.Core.Model.NodeFeature.Lake);
             Log.Info($"Discovered: {(lake ? "lake" : "cave network")} {net.Id}");
             ScreenMessages.PostScreenMessage(Localizer.Format(lake ? "#Subterra_DiscoveredLake" : "#Subterra_Discovered", name), 6f, ScreenMessageStyle.UPPER_CENTER);
-            if (Settings.Current.Waypoints)
+            if (SubterraGameParams.Waypoints)
             {
                 AddWaypoints(discovery);
             }
         }
 
+        // Waypoints off (the default: Lucas, they should not exist unless the player wants them): the ones already in the game
+        // (this save's, or left by an older version) are taken out.
         private static void RestoreWaypoints()
         {
-            if (!Settings.Current.Waypoints)
+            if (!SubterraGameParams.Waypoints)
             {
+                var names = new HashSet<string>();
+                foreach (SubterraScenario.Discovery d in SubterraScenario.Instance.Discovered)
+                {
+                    names.UnionWith(d.Waypoints.Select(w => w.Name));
+                }
+
+                if (RadarScenario.Instance != null)
+                {
+                    names.UnionWith(RadarScenario.Instance.Waypoints.Select(w => w.Name));
+                }
+
+                int removed = WaypointQueue.RemoveOurs(names);
+                if (removed > 0)
+                {
+                    Log.Info($"Waypoints are off in this game: took out {removed} of Subterra's");
+                }
+
                 return;
             }
 

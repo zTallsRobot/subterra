@@ -13,7 +13,7 @@ namespace Subterra
     /// <summary>
     /// A waypoint for each network the radar takes to the Detected level (once per network): at its skylight nearest to
     /// the centroid of what was found or, if the network has no skylight, at the centroid itself. Like
-    /// <see cref="DiscoveryService"/> it respects <see cref="Settings.Waypoints"/>, adds them through the shared
+    /// <see cref="DiscoveryService"/> it respects the game's switch (<see cref="SubterraGameParams.Waypoints"/>), adds them through the shared
     /// <see cref="WaypointQueue"/> and puts them back when a flight scene starts (they are saved in
     /// <see cref="RadarScenario.Waypoints"/>). Raising a level only records it: the work (skylight search, name, log,
     /// queueing) is done by a later <see cref="Update"/>, so the frame that took the network to Detected, which also
@@ -64,8 +64,17 @@ namespace Subterra
             }
         }
 
+        private void Start()
+        {
+            GameEvents.OnGameSettingsApplied.Add(OnSettingsApplied);
+        }
+
+        // The player turned the game's waypoints on: put the radar's back (DiscoveryService takes them away when off).
+        private void OnSettingsApplied() => restored = false;
+
         private void OnDestroy()
         {
+            GameEvents.OnGameSettingsApplied.Remove(OnSettingsApplied);
             Unsubscribe();
             Waiting.Clear();
         }
@@ -145,7 +154,7 @@ namespace Subterra
             var info = new RadarScenario.RadarWaypointInfo { NetworkId = d.NetworkId, Body = d.Body, Name = name, Lat = lat, Lon = lon };
             scenario.Waypoints.Add(info);
             Log.Info($"Radar: waypoint \"{name}\" for {d.NetworkId} on {d.Body} at {lat:F4}, {lon:F4}");
-            if (Settings.Current.Waypoints)
+            if (SubterraGameParams.Waypoints)
             {
                 Enqueue(info);
             }
@@ -153,7 +162,7 @@ namespace Subterra
 
         private static void Restore(RadarScenario scenario)
         {
-            if (!Settings.Current.Waypoints)
+            if (!SubterraGameParams.Waypoints)
             {
                 return;
             }

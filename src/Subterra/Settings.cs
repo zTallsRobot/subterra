@@ -35,7 +35,8 @@ namespace Subterra
 
         /// <summary>Round openings cut into the terrain itself with a smooth edge (true), or whole terrain triangles removed and covered by a rim (false).</summary>
         public bool TerrainClip = true;
-        public bool Waypoints = true;
+        /// <summary>Default of a new game's waypoints switch (its difficulty settings, Subterra page): off (Lucas).</summary>
+        public bool Waypoints;
         public bool Debug;
         public float DigSpeed = 1;
         public bool Excavation = true;

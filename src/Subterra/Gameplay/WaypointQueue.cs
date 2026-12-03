@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using FinePrint;
+using KSP.Localization;
 using UnityEngine;
 
 namespace Subterra
@@ -75,6 +77,48 @@ namespace Subterra
             Pending.Clear();
             PendingFrames.Clear();
             PendingNames.Clear();
+        }
+
+        /// <summary>
+        /// Takes Subterra's waypoints out of the game: the named ones, and any custom waypoint named as Subterra names them
+        /// (a skylight's, the radar's), left by older versions. Also empties the queue.
+        /// </summary>
+        public static int RemoveOurs(ICollection<string> names)
+        {
+            Clear();
+            WaypointManager manager = WaypointManager.Instance();
+            if (manager == null)
+            {
+                return 0;
+            }
+
+            var patterns = new List<Regex> { Pattern("#Subterra_Waypoint"), Pattern("#Subterra_Radar_Waypoint") };
+            int removed = 0;
+            foreach (Waypoint w in new List<Waypoint>(manager.Waypoints))
+            {
+                if (w?.name == null || !(names.Contains(w.name) || (w.isCustom && patterns.Exists(p => p != null && p.IsMatch(w.name)))))
+                {
+                    continue;
+                }
+
+                WaypointManager.RemoveWaypoint(w);
+                removed++;
+            }
+
+            return removed;
+        }
+
+        // A name made from a localized template: its <<n>> slots any text, a radar name's " [network]" allowed after it.
+        private static Regex Pattern(string key)
+        {
+            string template = Localizer.Format(key, "\u0001", "\u0002");
+            if (string.IsNullOrEmpty(template) || template == key || template.IndexOf('\u0001') < 0)
+            {
+                return null;
+            }
+
+            string body = Regex.Escape(template).Replace("\u0001", ".+").Replace("\u0002", ".+");
+            return new Regex("^" + body + @"( \[.+\])?$", RegexOptions.CultureInvariant);
         }
     }
 }
