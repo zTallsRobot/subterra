@@ -370,7 +370,7 @@ namespace Subterra
 
             // Blocks of other rock off the centre (Gilly's iron and olivine): drawn where the cut goes through them, and in the key.
             blocks.Clear();
-            foreach (Core.Model.InclusionSpec inclusion in layerStrata.Inclusions)
+            foreach (Core.Model.InclusionSpec inclusion in layerStrata.OwnInclusions)
             {
                 float[] t = inclusion.Layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
                 blocks.Add(new Block

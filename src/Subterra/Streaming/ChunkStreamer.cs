@@ -892,8 +892,10 @@ namespace Subterra
             double surface = net.SurfaceRadiusNear(key.Bounds.Center);
             // Boundaries moved by a noise of the place and mixed bands either side (Lucas: subtler, interlocked changes of rock).
             ulong seed = Core.Numerics.Hash.Of(net.Body ?? "");
-            // Blocks of other rock (Gilly's iron and olivine) win over the layers where they hold a triangle.
-            Func<Core.Numerics.Vec3, LayerSpec> inclusion = strata.Inclusions.Count > 0 ? p => strata.InclusionAt(net.ToBody(p)) : (Func<Core.Numerics.Vec3, LayerSpec>)null;
+            // Blocks of other rock (Gilly's iron and olivine, the rock under AsteroidalDetail's craters) win over the layers where
+            // they hold a triangle; only the ones that come near the chunk are tried.
+            Func<Core.Numerics.Vec3d, LayerSpec> near = strata.InclusionsNear(net.ToBody(key.Bounds.Center), key.Bounds.HalfDiagonal);
+            Func<Core.Numerics.Vec3, LayerSpec> inclusion = near != null ? p => near(net.ToBody(p)) : (Func<Core.Numerics.Vec3, LayerSpec>)null;
             var bands = LayerBands.Split(data, p => surface - net.ToBody(p).Length, d => strata.LayerAt(d, biome), p => LayerBands.Jitter(net.ToBody(p), seed), inclusion);
             if (bands == null)
             {

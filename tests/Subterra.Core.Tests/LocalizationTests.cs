@@ -84,6 +84,17 @@ namespace Subterra.Core.Tests
         }
 
         [Fact]
+        public void EveryImpactLayerHasANameAndAStory()
+        {
+            HashSet<string> en = Keys("en-us");
+            foreach (string name in Subterra.Core.Environment.ImpactUnderground.LayerNames)
+            {
+                Assert.Contains("#Subterra_Layer_" + name, en);
+                Assert.Contains("#Subterra_Exp_Core_" + name, en);
+            }
+        }
+
+        [Fact]
         public void EveryZoneHasABiomeName()
         {
             HashSet<string> en = Keys("en-us");
