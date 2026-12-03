@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Writes the interiors of the Outer Planets Mod (OPM) and Minor Planets Expansion (MPE) bodies (part 7, first step: Lucas
+# asked for their differentiation and biomes; caves come later). Each file loads only with its planet pack
+# (SUBTERRA_BODY:NEEDS[OPM] / [MPE]). Layers that depend on the surface biome come first in a body's list: the first layer
+# that applies at a depth wins (Strata.LayerAt), so a biome's own rock (a sea's basalt, a basin's nitrogen ice) lies over
+# the body's general column there. Biome names are the planet packs' own. Temperatures from the distance to the sun.
+# The gas and ice giants (Sarnus, Urlum, Neidon) have no terrain: left for later (notes: gas giant interiors).
+# [Claude, revisar]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source tools/body-cfg-lib.sh
+
+head_pack() { # pack body prefix temp comment
+  cat <<EOF
+// Subterra: the insides of $2 ($1): $5. Loads only with $1.
+SUBTERRA_BODY:NEEDS[$1]
+{
+	body = $2
+	idPrefix = $3
+	caveScienceMultiplier = 1.5
+	siteScienceMultiplier = 2.0
+	GEOTHERM
+	{
+		surfaceMeanTemp = $4
+	}
+	STRATA
+	{
+EOF
+}
+
+foot() { printf '\t}\n}\n'; }
+
+# Rock kinds shared by the bodies below (name top bottom hardness density gradient tint [where] [yields]).
+regolith() { layer Regolith 0 "$1" 0.15 1.6 4 "0.55,0.53,0.50"; }
+iceRegolith() { layer IceRegolith 0 "$1" 0.2 1.0 1 "0.72,0.74,0.76"; }
+
+write() { # pack body
+  local out="GameData/Subterra/Bodies/$1/$2.cfg"
+  mkdir -p "$(dirname "$out")"
+  cat > "$out"
+  echo "wrote $out"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OPM: Sarnus's moons (about 95 K)
+# ---------------------------------------------------------------------------------------------------------------------
+{ head_pack OPM Hale HL 95 "a 6 km moonlet in Sarnus's rings, a pile of icy rubble"
+  layer Rubble 0 6000 0.3 1.0 0 "0.62,0.62,0.64"
+  foot; } | write OPM Hale
+
+{ head_pack OPM Ovok OV 95 "a 26 km egg of dirty ice, too small to sort itself"
+  iceRegolith 150
+  layer DirtyIce 150 26000 0.35 1.0 0.5 "0.60,0.58,0.55"
+  foot; } | write OPM Ovok
+
+{ head_pack OPM Slate SL 95 "a large rocky moon: an anorthosite highland crust, basalt seas, an olivine mantle and an iron core"
+  regolith 8
+  # The seas and bays are old lava plains (maria), the chaos a younger volcanic field.
+  layer MareBasalt 8 2500 0.6 3.1 4 "0.36,0.35,0.34" "Northern Sea, Southern Sea, Eudae Bay, Robau Bay, Kowgan Archipelago, Northern Islands, Southern Islands"
+  layer VolcanicBasalt 8 3000 0.65 3.0 6 "0.30,0.28,0.27" "Orodruin Chaos, Mount Nehelennia"
+  layer AnorthositeBreccia 8 30000 0.55 2.8 3 "0.62,0.61,0.58"
+  layer LowerCrust 30000 60000 0.75 3.0 3 "0.45,0.43,0.40"
+  layer LithosphericMantle 60000 250000 0.85 3.3 4 "0.44,0.48,0.32"
+  layer Asthenosphere 250000 330000 0.6 3.3 3 "0.55,0.30,0.18"
+  layer LowerMantle 330000 420000 0.9 3.4 7 "0.42,0.30,0.22"
+  layer OuterCore 420000 500000 0.5 7.0 2 "0.72,0.40,0.16"
+  layer InnerCore 500000 540000 0.98 8.0 1 "0.80,0.62,0.36"
+  foot; } | write OPM Slate
+
+{ head_pack OPM Tekto TK 95 "a hazy moon like Titan: organic dust and hydrocarbon lakes on an ice shell over rock"
+  # Lakes and seas of liquid methane and ethane over sediments; organic (tholin) dust everywhere else.
+  layer HydrocarbonSediments 0 400 0.25 1.1 1 "0.32,0.28,0.18" "Twin Lakes, Medikohl Lake, Antenor Lake, Vexxus Lake, Silisko Sea, Inland Lagoons" "LqdMethane:0.03"
+  layer TholinSediments 0 60 0.2 1.2 1 "0.55,0.40,0.22"
+  layer IceShell 60 70000 0.45 0.95 0.6 "0.66,0.68,0.70" "*" "Water:0.04;LqdMethane:0.005"
+  layer RockyMantle 70000 230000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 230000 280000 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write OPM Tekto
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OPM: Urlum's moons (about 67 K)
+# ---------------------------------------------------------------------------------------------------------------------
+{ head_pack OPM Polta PT 67 "an icy moon: a thick water-ice crust over a rocky mantle"
+  iceRegolith 20
+  layer WaterIce 20 90000 0.45 0.95 0.5 "0.64,0.68,0.72" "*" "Water:0.04"
+  layer RockyMantle 90000 190000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 190000 220000 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write OPM Polta
+
+{ head_pack OPM Priax PX 67 "a small icy moon, dirty ice round a little rock"
+  iceRegolith 30
+  layer DirtyIce 30 60000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"
+  layer RockyCore 60000 74000 0.6 1.6 0.3 "0.44,0.42,0.40"
+  foot; } | write OPM Priax
+
+{ head_pack OPM Wal WL 67 "a dark moon of mountains and valleys: an icy crust over a rocky mantle and an iron core"
+  regolith 10
+  layer IcyCrust 10 40000 0.45 1.8 2 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer RockyMantle 40000 300000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 300000 370000 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write OPM Wal
+
+{ head_pack OPM Tal TL 67 "a 22 km captured rock, a rubble pile"
+  layer Rubble 0 22000 0.3 1.2 0 "0.56,0.54,0.52"
+  foot; } | write OPM Tal
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OPM: Neidon's moons (about 52 K) and Plock with Karen (about 47 K)
+# ---------------------------------------------------------------------------------------------------------------------
+{ head_pack OPM Thatmo TH 52 "a moon like Triton: plains of frozen nitrogen on a water-ice crust over rock"
+  layer NitrogenIce 0 800 0.15 1.0 0.5 "0.82,0.78,0.72" "Kadavo Plains, Dathomir Plains, Chuchito Plains"
+  iceRegolith 20
+  layer IcyCrust 20 120000 0.45 1.8 1 "0.62,0.60,0.58" "*" "Water:0.03"
+  layer RockyMantle 120000 250000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 250000 286000 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write OPM Thatmo
+
+{ head_pack OPM Nissee NS 52 "a small dark icy moon"
+  iceRegolith 50
+  layer DirtyIce 50 30000 0.35 1.0 0.5 "0.50,0.48,0.46" "*" "Water:0.02"
+  foot; } | write OPM Nissee
+
+{ head_pack OPM Plock PL 47 "a dwarf planet like Pluto: a basin of nitrogen ice, dark tholin plains, a water-ice mantle over a big rocky core"
+  # Celestis Basin is the nitrogen glacier (as Sputnik Planitia); the dark regions are tholin-coated (as Cthulhu).
+  layer NitrogenIce 0 4000 0.15 1.0 0.5 "0.86,0.82,0.76" "Celestis Basin"
+  layer TholinSediments 0 30 0.2 1.2 1 "0.42,0.26,0.16" "Sateda Region, Geelan Region, Abydos Region, Nexis Region"
+  iceRegolith 15
+  layer WaterIce 15 80000 0.45 0.95 0.5 "0.64,0.68,0.72" "*" "Water:0.04"
+  layer RockyCore 80000 189000 0.6 2.5 1 "0.44,0.42,0.40"
+  foot; } | write OPM Plock
+
+{ head_pack OPM Karen KR 47 "Plock's big moon, like Charon: water ice over a rocky core"
+  iceRegolith 20
+  layer WaterIce 20 40000 0.45 0.95 0.5 "0.64,0.68,0.72" "*" "Water:0.04"
+  layer RockyCore 40000 85050 0.6 2.4 1 "0.44,0.42,0.40"
+  foot; } | write OPM Karen
+
+# ---------------------------------------------------------------------------------------------------------------------
+# MPE
+# ---------------------------------------------------------------------------------------------------------------------
+{ head_pack MPE Vant VT 179 "a small world like Vesta, melted and sorted early: a basaltic (eucrite) crust, a diogenite lower crust, an olivine mantle and an iron core"
+  layer MudcanoMud 0 300 0.2 1.8 2 "0.42,0.36,0.30" "Mudcano" "Water:0.02"
+  regolith 20
+  layer EucriteBasalt 20 8000 0.6 3.0 4 "0.40,0.38,0.36"
+  layer DiogeniteLowerCrust 8000 20000 0.7 3.3 4 "0.50,0.48,0.38"
+  layer LithosphericMantle 20000 48000 0.85 3.3 4 "0.44,0.48,0.32"
+  layer IronCore 48000 69000 0.95 7.0 1.5 "0.62,0.42,0.22"
+  foot; } | write MPE Vant
+
+{ head_pack MPE Zore ZR 161 "a metal-rich world, a core stripped of most of its mantle: its lowlands bare metal"
+  layer MetalPlains 0 3000 0.85 7.2 1 "0.62,0.60,0.56" "MetalLowlands" "Ore:0.06;MetallicOre:0.05"
+  regolith 10
+  layer Megaregolith 10 3000 0.45 2.6 2 "0.48,0.46,0.44"
+  layer IronCore 3000 34500 0.95 7.2 1 "0.62,0.42,0.22" "*" "Ore:0.04;MetallicOre:0.03"
+  foot; } | write MPE Zore
+
+{ head_pack MPE Ervo EV2 81 "a cold world of glaciers and frozen oxygen lakes over an icy crust and rock"
+  layer OxygenIce 0 200 0.1 1.4 0.3 "0.72,0.78,0.86" "OxygenLakes"
+  layer WaterIce 0 2000 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, RoughGlacierField, SmoothGlacierField, MinorGlacierField, Poles" "Water:0.05"
+  regolith 15
+  layer IcyCrust 15 60000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer RockyMantle 60000 160000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 160000 192000 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write MPE Ervo
+
+{ head_pack MPE Archae AR 81 "Ervo's moon: an icy crust cut by a great canyon, over a rocky core"
+  layer WaterIce 0 500 0.45 0.95 0.5 "0.64,0.68,0.72" "LoneGlacier"
+  iceRegolith 20
+  layer IcyCrust 20 25000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer RockyCore 25000 55000 0.6 2.4 1 "0.44,0.42,0.40"
+  foot; } | write MPE Archae
+
+{ head_pack MPE Havous HV 102 "glaciers and ice fields over an icy crust, a rocky mantle and an iron core"
+  layer WaterIce 0 1500 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, Poles" "Water:0.05"
+  regolith 15
+  layer IcyCrust 15 40000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer RockyMantle 40000 100000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IronCore 100000 116666 0.95 5.0 1.5 "0.62,0.42,0.22"
+  foot; } | write MPE Havous
+
+{ head_pack MPE Mracksis MR 99 "red with tholins: tholin plains and ice fields on dirty ice over a rocky core"
+  layer TholinSediments 0 200 0.2 1.2 1 "0.60,0.30,0.18" "TholinField, Maria, LesserMare"
+  layer WaterIce 0 800 0.45 0.95 0.5 "0.70,0.62,0.60" "IceFields, Glaciers" "Water:0.05"
+  iceRegolith 20
+  layer DirtyIce 20 50000 0.35 1.0 0.5 "0.62,0.52,0.48" "*" "Water:0.03"
+  layer RockyCore 50000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
+  foot; } | write MPE Mracksis
+
+{ head_pack MPE Soden SD 30 "far and frozen, like Sedna: primordial ices, untouched since the system formed, over a rocky core"
+  iceRegolith 20
+  layer WaterIce 20 35000 0.45 0.95 0.3 "0.62,0.60,0.62" "*" "Water:0.04;LqdMethane:0.01"
+  layer RockyCore 35000 61000 0.6 1.8 0.5 "0.44,0.42,0.40"
+  foot; } | write MPE Soden
+
+{ head_pack MPE Crokslev CK 128 "a ringed centaur: dirty ice and piles of rubble from its outbursts"
+  layer Rubble 0 2000 0.3 1.0 0 "0.50,0.48,0.46" "Rubble, SouthernPile"
+  layer DirtyIce 0 32500 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
+  foot; } | write MPE Crokslev
+
+# The smallest: one rock each (too small to have layers).
+for small in "Edas ED 227 Rubble" "Geito GT 86 Rubble" "Kal KL 102 Rubble" "KiKi KK 102 Rubble" "LintMikey LM 148 Rubble" \
+             "Flake FL 99 DirtyIce" "Lon LN 30 DirtyIce"; do
+  read -r body prefix temp rock <<<"$small"
+  { head_pack MPE "$body" "$prefix" "$temp" "a body too small for layers: $( [ "$rock" = Rubble ] && echo "a rubble pile" || echo "a lump of dirty ice")"
+    if [ "$rock" = Rubble ]; then layer Rubble 0 30000 0.3 1.2 0 "0.56,0.54,0.52"; else layer DirtyIce 0 30000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"; fi
+    foot; } | write MPE "$body"
+done

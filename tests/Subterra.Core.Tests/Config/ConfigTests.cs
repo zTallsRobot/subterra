@@ -42,7 +42,13 @@ namespace Subterra.Core.Tests.Config
             {
                 var r = BodySpecParser.Parse(CfgText.Parse(File.ReadAllText(file))[0]);
                 Assert.True(r.Warnings.Count == 0, Path.GetFileName(file) + ": " + string.Join("; ", r.Warnings));
-                Assert.NotEmpty(r.Value.Sites);
+                // The planet packs' bodies (OPM, MPE) have their interiors only so far: no caves yet (Lucas, 2026-12-03).
+                bool pack = file.Contains(Path.DirectorySeparatorChar + "OPM" + Path.DirectorySeparatorChar) || file.Contains(Path.DirectorySeparatorChar + "MPE" + Path.DirectorySeparatorChar);
+                if (!pack)
+                {
+                    Assert.NotEmpty(r.Value.Sites);
+                }
+
                 Assert.True(prefixes.Add(r.Value.IdPrefix), "duplicate id prefix " + r.Value.IdPrefix);
             }
         }
