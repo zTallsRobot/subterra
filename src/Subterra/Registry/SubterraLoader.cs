@@ -128,6 +128,14 @@ namespace Subterra
 
             if (body.pqsController == null)
             {
+                // A gas or ice giant: its layers for the layer map, nothing else.
+                if (spec.Strata.Count > 0)
+                {
+                    GasGiantLayers.Add(spec, body);
+                    Log.Info($"Loaded the layers of {spec.Body} (no terrain: layer map only)");
+                    return;
+                }
+
                 Log.Warn($"Skipped SUBTERRA_BODY '{spec.Body}': it has no terrain (PQS)");
                 return;
             }

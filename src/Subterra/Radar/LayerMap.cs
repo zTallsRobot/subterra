@@ -284,12 +284,22 @@ namespace Subterra
 
             MapObject target = PlanetariumCamera.fetch.target;
             CelestialBody body = target.celestialBody ?? target.vessel?.mainBody;
-            return body != null && body.scaledBody != null && BodyRegistry.Instance.TryGet(body, out _) ? body : null;
+            return body != null && body.scaledBody != null && (BodyRegistry.Instance.TryGet(body, out _) || GasGiantLayers.TryGet(body, out _, out _)) ? body : null;
         }
 
         private void Build(CelestialBody body)
         {
-            if (!BodyRegistry.Instance.TryGet(body, out BodyRuntime runtime))
+            // A body with terrain, or a gas or ice giant with only its layers.
+            Core.Environment.Strata layerStrata;
+            Core.Environment.Geotherm layerGeotherm;
+            Core.Water.OceanShell layerOcean = null;
+            if (BodyRegistry.Instance.TryGet(body, out BodyRuntime runtime))
+            {
+                layerStrata = runtime.Strata;
+                layerGeotherm = runtime.Geotherm;
+                layerOcean = runtime.Ocean;
+            }
+            else if (!GasGiantLayers.TryGet(body, out layerStrata, out layerGeotherm))
             {
                 return;
             }
@@ -304,7 +314,7 @@ namespace Subterra
             shown = body;
             bands.Clear();
             ocean = null;
-            foreach (LayerSpec layer in runtime.Strata.Column(null))
+            foreach (LayerSpec layer in layerStrata.Column(null))
             {
                 float[] t = layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
                 double bottom = System.Math.Min(layer.Bottom, body.Radius);
@@ -313,14 +323,14 @@ namespace Subterra
                     Name = string.IsNullOrEmpty(layer.DisplayName) ? layer.Name : Localizer.Format(layer.DisplayName),
                     Top = layer.Top,
                     Bottom = bottom,
-                    Temperature = runtime.Geotherm.Temperature((layer.Top + bottom) * 0.5, null),
+                    Temperature = layerGeotherm.Temperature((layer.Top + bottom) * 0.5, null),
                     Colour = new Color(Mathf.Clamp01(t[0] * 1.5f), Mathf.Clamp01(t[1] * 1.5f), Mathf.Clamp01(t[2] * 1.5f), 1f),
                 });
             }
 
             // Blocks of other rock off the centre (Gilly's iron and olivine): drawn where the cut goes through them, and in the key.
             blocks.Clear();
-            foreach (Core.Model.InclusionSpec inclusion in runtime.Strata.Inclusions)
+            foreach (Core.Model.InclusionSpec inclusion in layerStrata.Inclusions)
             {
                 float[] t = inclusion.Layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
                 blocks.Add(new Block
@@ -332,11 +342,11 @@ namespace Subterra
             }
 
             // The ocean, at the equator (its depths change with latitude), over whatever layer it replaces there.
-            if (runtime.Ocean != null)
+            if (layerOcean != null)
             {
-                double top = body.Radius - runtime.Ocean.CeilingRadius(0), bottom = body.Radius - runtime.Ocean.FloorRadius(0);
-                ocean = runtime.Ocean;
-                bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), IsOcean = true, Top = top, Bottom = bottom, Temperature = runtime.Ocean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
+                double top = body.Radius - layerOcean.CeilingRadius(0), bottom = body.Radius - layerOcean.FloorRadius(0);
+                ocean = layerOcean;
+                bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), IsOcean = true, Top = top, Bottom = bottom, Temperature = layerOcean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
             }
 
             // A child of the scaled body (1000 local units at body.Radius): drawn by the map camera, at the body's true scale.
