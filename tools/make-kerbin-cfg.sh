@@ -47,6 +47,11 @@ layer Sediments 3 1500 0.35 2.3 25 "0.56,0.52,0.46" "Grasslands, Shores, Tundra"
 layer Sandstone 3 1500 0.35 2.3 25 "0.62,0.54,0.44" "Deserts, Badlands" "Water:0.01"
 # The polar ice caps, kilometres thick (Lucas: subglacial lakes like Lake Vostok under them). [Claude, revisar]
 layer PolarIce 3 3000 0.35 0.95 20 "0.70,0.74,0.80" "Ice Caps, Northern Ice Shelf, Southern Ice Shelf" "Water:0.04"
+# Under the oceans (Lucas: layers missing round the oceans): not granite but oceanic crust, as on the Earth: a blanket of
+# ooze (shells and clay settled from the sea), pillow basalt and dikes, then gabbro, some 7 km in all. [Claude, revisar]
+layer SeafloorOoze 3 400 0.2 1.7 25 "0.44,0.47,0.46" "Water" "Water:0.05"
+layer PillowBasalt 400 2000 0.6 2.9 25 "0.30,0.32,0.33" "Water"
+layer Gabbro 2000 8000 0.8 3.0 25 "0.27,0.29,0.27" "Water"
 layer Granite 1500 8000 0.75 2.7 25 "0.52,0.50,0.50"
 # The deep structure like the Earth's (Lucas, 2026-11-26): crust in three, the mantle in five (rigid lithosphere, partly
 # molten asthenosphere, transition zone, lower mantle, the D'' layer over the core), a liquid outer and a solid inner core.

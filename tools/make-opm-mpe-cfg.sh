@@ -103,12 +103,18 @@ write() { # pack body
   layer IronCore 300000 370000 0.95 5.0 1.5 "0.62,0.42,0.22"
   foot; } | write OPM Wal
 
-{ head_pack OPM Tal TL 67 "a 22 km captured rock: regolith, a shattered megaregolith, porous rubble and a compacted interior"
-  regolith 20
-  layer Megaregolith 20 3000 0.45 2.2 1 "0.50,0.48,0.46"
-  layer Rubble 3000 15000 0.3 1.6 0.5 "0.56,0.54,0.52"
-  layer RockyCore 15000 22000 0.6 2.4 0.5 "0.46,0.44,0.42"
-  foot; } | write OPM Tal
+# Tal (Lucas: by OPM it is rich in metal ores and shines like metal; OPM: its albedo says metal, ice or both): the
+# shard of a dead world's iron core, as 16 Psyche may be, gathered with ice out here. Glittering dust of metal and rock
+# under frost; a breccia of metal and basalt (a mesosiderite) from when it was knocked about; the iron-nickel itself;
+# pockets of pallasite (olivine crystals set in the metal, from where core and mantle met). [Claude, revisar]
+{ head_pack OPM Tal TL 67 "a 22 km shard of iron core like 16 Psyche: frosted metal dust, a metal-and-rock breccia, iron-nickel with pockets of pallasite"
+  layer MetalRegolith 0 30 0.3 2.8 1 "0.66,0.66,0.68" "*" "Water:0.01"
+  layer Mesosiderite 30 4000 0.8 4.8 1 "0.56,0.54,0.52"
+  layer IronNickel 4000 22000 0.92 6.8 0.5 "0.70,0.68,0.66"
+  printf '\t}\n'
+  inclusion TalPallasite1 30 -60 6000 1600 0.3 0.85 4.8 "0.60,0.62,0.34" "Ore:0.05;MetallicOre:0.08"
+  inclusion TalPallasite2 -40 100 9000 1200 0.3 0.85 4.8 "0.60,0.62,0.34" "Ore:0.05;MetallicOre:0.08"
+  printf '}\n'; } | write OPM Tal
 
 # ---------------------------------------------------------------------------------------------------------------------
 # OPM: Neidon's moons (about 52 K) and Plock with Karen (about 47 K)
@@ -216,7 +222,21 @@ write() { # pack body
   foot; } | write MPE Crokslev
 
 # The smallest: one rock each (too small to have layers).
-for small in "Edas ED 227 Rubble" "Geito GT 86 Rubble" "Kal KL 102 Rubble" "KiKi KK 102 Rubble" "LintMikey LM 148 Rubble" \
+# Edas, like 433 Eros (Lucas: something like Gilly's on Edas): not a rubble pile but a shard of a stony (ordinary
+# chondrite) parent, never melted, cracked through by impacts. Under its dust, rock fractured down to some hundreds of
+# metres, then whole chondrite; in it what impacts and its parent left: a sheet of impact melt broken into breccia, and
+# lumps where the chondrite's iron-nickel grains are many (chondrites have a tenth of their mass in metal). [Claude, revisar]
+{ head_pack MPE Edas ED 227 "a shard of stony rock like 433 Eros: dust over cracked chondrite, blocks of impact melt and metal in it"
+  regolith 20
+  layer FracturedChondrite 20 600 0.6 2.4 0.3 "0.58,0.52,0.42"
+  layer Chondrite 600 2000 0.75 3.2 0.3 "0.54,0.48,0.40"
+  printf '\t}\n'
+  inclusion EdasMeltBreccia 15 60 700 320 0.35 0.8 3.0 "0.36,0.33,0.30"
+  inclusion EdasMetalClast1 -25 -40 1100 180 0.3 0.85 5.5 "0.62,0.58,0.50" "Ore:0.06;MetallicOre:0.05"
+  inclusion EdasMetalClast2 40 150 900 140 0.3 0.85 5.5 "0.62,0.58,0.50" "Ore:0.06;MetallicOre:0.05"
+  printf '}\n'; } | write MPE Edas
+
+for small in "Geito GT 86 Rubble" "Kal KL 102 Rubble" "KiKi KK 102 Rubble" "LintMikey LM 148 Rubble" \
              "Flake FL 99 DirtyIce" "Lon LN 30 DirtyIce"; do
   read -r body prefix temp rock <<<"$small"
   { head_pack MPE "$body" "$prefix" "$temp" "a body too small for layers: $( [ "$rock" = Rubble ] && echo "a rubble pile" || echo "a lump of dirty ice")"

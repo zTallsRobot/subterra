@@ -52,6 +52,8 @@ out=GameData/Subterra/Bodies/Eve/Eve.cfg; mkdir -p "$(dirname "$out")"
 head_body Eve EV 410 "caves of Eve: karst cut by explodium, an aquifer you can pump, a salt dome, gas pockets of explodium"
 layer Regolith 0 4 0.15 1.7 30 "0.52,0.46,0.56"
 layer Evaporites 4 1200 0.35 2.2 30 "0.62,0.56,0.64" "Lowlands, Midlands, Crater Lake, Shallows" "Explodium:0.05" "Explodium:0.25"
+# Under Eve's seas of explodium: a mud soaked in it, then basalt. [Claude, revisar]
+layer ExplodiumMud 4 800 0.2 1.8 30 "0.40,0.30,0.44" "Explodium Sea, Western Sea, Eastern Sea, Akatsuki Lake" "Explodium:0.08" "Explodium:0.35"
 layer Basalt 4 3000 0.6 3.1 30 "0.40,0.36,0.44" "*"
 # Deep structure (Lucas, 2026-11-26): a hot Earth-like interior under Eve's crust. [Claude, revisar]
 layer MiddleCrust 3000 20000 0.78 3.0 25 "0.42,0.38,0.42"
@@ -94,6 +96,10 @@ head_body Laythe LY 265 "caves of Laythe: lava tubes under its volcanic islands 
 layer Soil 0 3 0.15 1.6 30 "0.52,0.50,0.48"
 # Laythe's polar caps (Lucas, part 4: subglacial lakes). [Claude, revisar]
 layer PolarIce 3 2500 0.35 0.95 25 "0.70,0.74,0.80" "Poles" "Water:0.04"
+# Under Laythe's seas: ooze, pillow basalt, gabbro, as under Kerbin's (the biome names of its seas). [Claude, revisar]
+layer SeafloorOoze 3 300 0.2 1.7 30 "0.42,0.46,0.46" "The Sagen Sea, Degrasse Sea, Crescent Bay, Crater Bay, Shallows" "Water:0.05"
+layer PillowBasalt 300 2000 0.6 2.9 35 "0.30,0.32,0.33" "The Sagen Sea, Degrasse Sea, Crescent Bay, Crater Bay, Shallows"
+layer Gabbro 2000 8000 0.8 3.0 30 "0.27,0.29,0.27" "The Sagen Sea, Degrasse Sea, Crescent Bay, Crater Bay"
 layer IslandBasalt 3 2000 0.6 3.0 35 "0.40,0.38,0.37" "*"
 # Deep structure (Lucas, 2026-11-26): a tidally heated, Earth-like interior. [Claude, revisar]
 layer MiddleCrust 2000 15000 0.78 2.9 30 "0.44,0.42,0.40"
@@ -235,8 +241,14 @@ BOP=(-54.6323 -109.1868 -54.2567 -108.5466)
 out=GameData/Subterra/Bodies/Bop/Bop.cfg; mkdir -p "$(dirname "$out")"
 {
 head_body Bop BP 140 "the insides of Bop, likely a captured comet: huge caverns of dirty ice (with something large and old deep inside)"
-layer DirtyIce 0 20000 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
-layer RockyCore 20000 65000 0.6 1.6 0.3 "0.44,0.42,0.40"
+# A comet's layers (Lucas: many layers missing): a dark crust of the dust left where the ice boiled off, dirty ice,
+# below it ice that has kept its most volatile ices (CO, CO2: Bop is cold enough deep down), ice and rock mixed, a
+# rocky core. [Claude, revisar]
+layer CometCrust 0 60 0.25 1.1 0.5 "0.26,0.25,0.24"
+layer DirtyIce 60 15000 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
+layer VolatileRichIce 15000 30000 0.3 0.9 0.5 "0.62,0.64,0.70" "*" "Water:0.02;LqdMethane:0.015"
+layer IceRockMix 30000 48000 0.5 1.4 0.5 "0.50,0.48,0.46" "*" "Water:0.02"
+layer RockyCore 48000 65000 0.6 1.6 0.3 "0.44,0.42,0.40"
 printf '\t}\n'
 # Bop's Cavern: a vast cavern under a valley, entered by a shaft; the Kraken nod is its sealed far end (dig to it).
 site_head BopCavern
@@ -279,9 +291,25 @@ icy() { # body prefix temp comment siteName lat0 lon0 lat1 lon1 fieldBiomes seed
   read iceBottom mantleBottom bodyRadius <<<"$deep"
   # No high-pressure ice on these moons: it needs some 200 MPa, and under Vall's 40 km of ice (2.3 m/s²) there are about
   # 85 MPa, as on Europa; less on Eeloo and Pol. Only Tylo has it (its own script). [Claude, revisar]
-  layer WaterIce 5 $iceBottom 0.45 0.95 0.5 "0.64,0.68,0.72" "*" "Water:0.04;LqdMethane:0.005;Ammonia:0.005"
-  layer RockyMantle $iceBottom $mantleBottom 0.85 3.0 3 "0.46,0.36,0.26"
-  layer IronCore $mantleBottom $bodyRadius 0.95 5.0 1.5 "0.62,0.42,0.22"
+  # The ice shell as Europa's is thought to be (Lucas: many layers were missing, round the oceans too): a cold brittle lid
+  # over warm ice that creeps slowly (convects) down to the ocean; under the ocean a sea floor of rock the water has
+  # altered (serpentinite), then the rocky mantle, and an iron core, liquid outside and solid inside where the moon is big
+  # enough (Pol: a rocky core). [Claude, revisar]
+  # The lid: the upper 40 % of the shell over the ocean where it is thickest (the equator; its ceiling is the 2nd of
+  # "ceilingPole ceilingEquator thickness"); without an ocean, a fifth of the ice.
+  local _pole ceilingEq _thick; read -r _pole ceilingEq _thick <<<"$ocean"
+  local lid=$(( ${ceilingEq:-0} > 0 ? ceilingEq * 4 / 10 : iceBottom / 5 )) floor=$((iceBottom + (mantleBottom - iceBottom) / 10))
+  layer WaterIce 5 $lid 0.5 0.95 0.3 "0.70,0.74,0.78" "*" "Water:0.04;LqdMethane:0.005;Ammonia:0.005"
+  layer ConvectiveIce $lid $iceBottom 0.4 0.95 1.5 "0.60,0.66,0.72" "*" "Water:0.04"
+  layer Serpentinite $iceBottom $floor 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
+  layer RockyMantle $floor $mantleBottom 0.85 3.0 3 "0.46,0.36,0.26"
+  if [ "$body" = Pol ]; then
+    layer RockyCore $mantleBottom $bodyRadius 0.7 3.2 1 "0.44,0.40,0.36"
+  else
+    local inner=$((mantleBottom + (bodyRadius - mantleBottom) / 2))
+    layer OuterCore $mantleBottom $inner 0.5 7.0 2 "0.72,0.40,0.16"
+    layer InnerCore $inner $bodyRadius 0.98 8.0 1 "0.80,0.62,0.36"
+  fi
   printf '\t}\n'
   site_head $name
   node $la0 $lo0 20 40 20 skylight 14
