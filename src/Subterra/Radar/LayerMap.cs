@@ -33,6 +33,9 @@ namespace Subterra
             public string Name;
             public double Top, Bottom;
             public double? Temperature;
+
+            /// <summary>The ocean under the ice or rock (drawn from the ocean's own shells).</summary>
+            public bool IsOcean;
             public Color Colour;
         }
 
@@ -120,6 +123,7 @@ namespace Subterra
         private MeshFilter planetFilter;
         private Mesh planetMesh, cutMesh;
         private float localRadius = 1000;
+        private Core.Water.OceanShell ocean;
         private double heightScale = 1000.0 / 600000;
 
         // Scaled units per metre: the planet's mesh against the terrain's real radius under its vertices (a median of a few
@@ -228,7 +232,14 @@ namespace Subterra
                 return;
             }
 
-            foreach (Renderer r in shown.scaledBody.GetComponentsInChildren<Renderer>())
+            var renderers = new List<Renderer>(shown.scaledBody.GetComponentsInChildren<Renderer>());
+            // The atmosphere's sphere is not under the scaled body (Lucas: the striped bands were its shader seen from inside).
+            if (shown.afg != null)
+            {
+                renderers.AddRange(shown.afg.GetComponentsInChildren<Renderer>());
+            }
+
+            foreach (Renderer r in renderers)
             {
                 if (r == null || !r.enabled || r.gameObject == shown.scaledBody || (root != null && r.transform.IsChildOf(root.transform)))
                 {
@@ -292,6 +303,7 @@ namespace Subterra
 
             shown = body;
             bands.Clear();
+            ocean = null;
             foreach (LayerSpec layer in runtime.Strata.Column(null))
             {
                 float[] t = layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
@@ -323,7 +335,8 @@ namespace Subterra
             if (runtime.Ocean != null)
             {
                 double top = body.Radius - runtime.Ocean.CeilingRadius(0), bottom = body.Radius - runtime.Ocean.FloorRadius(0);
-                bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), Top = top, Bottom = bottom, Temperature = runtime.Ocean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
+                ocean = runtime.Ocean;
+                bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), IsOcean = true, Top = top, Bottom = bottom, Temperature = runtime.Ocean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
             }
 
             // A child of the scaled body (1000 local units at body.Radius): drawn by the map camera, at the body's true scale.
@@ -561,18 +574,27 @@ namespace Subterra
                     return 0;
                 }
 
-                double fade = Math.Max(0, 1 - depth / (0.25 * r));
+                // Only the shallow layers follow the ground (Lucas: the inner layers looked ragged, worst round the oceans):
+                // the relief is gone a few km down (3 km plus 1 % of the radius, at most a quarter of it).
+                double fade = Math.Max(0, 1 - depth / Math.Min(0.25 * r, 3000 + 0.01 * r));
                 return Math.Max(0, r - depth + (ground[s] - r) * fade);
             }
 
-            void Annulus(double outerDepth, double innerDepth, Color colour, float lift)
+            void Annulus(double outerDepth, double innerDepth, Color colour, float lift) =>
+                Ring(s => At(outerDepth, s), s => At(innerDepth, s), colour, lift);
+
+            // The ocean as the game has it (Lucas: the ocean bands looked ragged): its ceiling and floor are smooth shells that
+            // change only with latitude, not depths under the ground.
+            double Latitude(int s) => -90 + 180.0 * s / Segments;
+
+            void Ring(Func<int, double> outerAt, Func<int, double> innerAt, Color colour, float lift)
             {
                 int start = vertices.Count;
                 for (int s = 0; s <= Segments; s++)
                 {
                     float a = Mathf.PI * (-0.5f + (float)s / Segments);
                     float c = Mathf.Cos(a), sn = Mathf.Sin(a);
-                    double outer = At(outerDepth, s), inner = At(innerDepth, s);
+                    double outer = outerAt(s), inner = innerAt(s);
                     // A little darker deep down: the bands read as rock going in, not paint.
                     float shadeOuter = 0.82f + 0.18f * (float)(outer / r), shadeInner = 0.82f + 0.18f * (float)(inner / r);
                     vertices.Add(new Vector3(c * (float)outer * scale, sn * (float)outer * scale, toward * lift));
@@ -590,7 +612,14 @@ namespace Subterra
 
             foreach (Band b in bands)
             {
-                Annulus(b.Top, b.Bottom, b.Colour, b.Name == Localizer.Format("#Subterra_Layer_Ocean") ? 0.02f : 0f);
+                if (b.IsOcean && ocean != null)
+                {
+                    Ring(s => ocean.CeilingRadius(Latitude(s)), s => ocean.FloorRadius(Latitude(s)), b.Colour, 0.02f);
+                }
+                else
+                {
+                    Annulus(b.Top, b.Bottom, b.Colour, 0f);
+                }
             }
 
             var line = new Color(0.06f, 0.06f, 0.06f, 1);
