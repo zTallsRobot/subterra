@@ -144,6 +144,13 @@ namespace Subterra
             // Relief first: the named sites below sample the terrain it shapes.
             PQSMod_SubterraRelief.Attach(runtime);
             AddCoreChamber(spec, body);
+            // Sites placed by biome (snapBiome) moved into it first, copied or not: on the planet packs' bodies the sites are
+            // put by biome, their coordinates only a hint. [Claude, revisar]
+            foreach (SiteSpec site in spec.Sites)
+            {
+                SnapToBiome(site, body);
+            }
+
             AddCopies(spec, body);
             foreach (SiteSpec site in spec.Sites)
             {
@@ -259,12 +266,46 @@ namespace Subterra
                 return;
             }
 
-            double bestLat = double.NaN, bestLon = double.NaN, bestRadius = double.MaxValue;
+            // Not near: the nearest place in the biome anywhere on the body (a grid of about a degree), searched from there.
+            if (!Near(first.Lat, first.Lon, In, body, out double bestLat, out double bestLon))
+            {
+                if (!Nearest(first.Lat, first.Lon, In, out double gridLat, out double gridLon)
+                    || !Near(gridLat, gridLon, In, body, out bestLat, out bestLon))
+                {
+                    Log.Warn($"Site {site.Name}: no {site.SnapBiome} on {body.bodyName}; left where it is");
+                    return;
+                }
+            }
+
+            double dLat = bestLat - first.Lat, dLon = bestLon - first.Lon;
+            foreach (NodeSpec n in site.Nodes)
+            {
+                n.Lat = Math.Max(-89.9, Math.Min(89.9, n.Lat + dLat));
+                n.Lon += dLon;
+            }
+
+            Log.Info($"Site {site.Name} moved {dLat:F4}, {dLon:F4} degrees into {site.SnapBiome} (now at {site.Nodes[0].Lat:F4}, {site.Nodes[0].Lon:F4})");
+        }
+
+        // The lowest ground of the biome among its nearest places within reach of (lat0, lon0), (lat0, lon0) itself if in it.
+        private static bool Near(double lat0, double lon0, Func<double, double, bool> In, CelestialBody body, out double bestLat, out double bestLon)
+        {
+            bestLat = double.NaN;
+            bestLon = double.NaN;
+            double bestRadius = double.MaxValue;
             double found = -1;
+            if (In(lat0, lon0))
+            {
+                found = 0;
+                bestRadius = KspSampler.SurfaceRadius(body, lat0, lon0);
+                bestLat = lat0;
+                bestLon = lon0;
+            }
+
             for (double d = SnapStep; d <= SnapReach; d += SnapStep)
             {
                 // Once a ring reaches the biome, a few more rings (2 km) are searched for its lowest ground.
-                if (found > 0 && d > found + 2000)
+                if (found >= 0 && d > found + 2000)
                 {
                     break;
                 }
@@ -273,8 +314,8 @@ namespace Subterra
                 for (int k = 0; k < bearings; k++)
                 {
                     double a = 2 * Math.PI * k / bearings;
-                    double la = first.Lat + d * Math.Cos(a) / body.Radius * 180 / Math.PI;
-                    double lo = first.Lon + d * Math.Sin(a) / (body.Radius * Math.Max(0.05, Math.Cos(first.Lat * Math.PI / 180))) * 180 / Math.PI;
+                    double la = lat0 + d * Math.Cos(a) / body.Radius * 180 / Math.PI;
+                    double lo = lon0 + d * Math.Sin(a) / (body.Radius * Math.Max(0.05, Math.Cos(lat0 * Math.PI / 180))) * 180 / Math.PI;
                     if (la > 89 || la < -89 || !In(la, lo))
                     {
                         continue;
@@ -295,20 +336,38 @@ namespace Subterra
                 }
             }
 
-            if (double.IsNaN(bestLat))
+            return !double.IsNaN(bestLat);
+        }
+
+        // The place in the biome nearest (lat0, lon0) on a grid of about a degree over the whole body.
+        private static bool Nearest(double lat0, double lon0, Func<double, double, bool> In, out double lat, out double lon)
+        {
+            lat = double.NaN;
+            lon = double.NaN;
+            double best = double.MaxValue;
+            double la0 = lat0 * Math.PI / 180, lo0 = lon0 * Math.PI / 180;
+            for (double la = -88; la <= 88; la += 1)
             {
-                Log.Warn($"Site {site.Name}: no {site.SnapBiome} within {SnapReach / 1000:F0} km; left where it is");
-                return;
+                double step = 1 / Math.Max(0.05, Math.Cos(la * Math.PI / 180));
+                for (double lo = -180; lo < 180; lo += step)
+                {
+                    if (!In(la, lo))
+                    {
+                        continue;
+                    }
+
+                    double a = la * Math.PI / 180, o = lo * Math.PI / 180;
+                    double cos = Math.Sin(la0) * Math.Sin(a) + Math.Cos(la0) * Math.Cos(a) * Math.Cos(o - lo0);
+                    if (-cos < best)
+                    {
+                        best = -cos;
+                        lat = la;
+                        lon = lo;
+                    }
+                }
             }
 
-            double dLat = bestLat - first.Lat, dLon = bestLon - first.Lon;
-            foreach (NodeSpec n in site.Nodes)
-            {
-                n.Lat = Math.Max(-89.9, Math.Min(89.9, n.Lat + dLat));
-                n.Lon += dLon;
-            }
-
-            Log.Info($"Site {site.Name} moved {dLat:F4}, {dLon:F4} degrees into {site.SnapBiome} (now at {site.Nodes[0].Lat:F4}, {site.Nodes[0].Lon:F4})");
+            return !double.IsNaN(lat);
         }
 
         // Heights are read straight from the PQS on the main thread: named sites are few and small.
