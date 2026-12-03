@@ -87,11 +87,13 @@ printf '\t}\n'
 # The South Polar Lake (Lucas, part 4: subglacial lakes; after the lake radar found under Mars's south polar cap): a
 # lens of cold brine 5 km across, 1.3 km under the south polar ice, sealed: reached by drilling. [Claude, revisar]
 site_head DunaSouthPolarLake
+printf '\t\tcopies = 2\n'
 node -83 45 1300 2500 120 lake "" "" "0.14,0.08,0.06"
 printf '\t}\n'
 # The Brine Pockets: a chain of small, salty lakes under the north polar cap, joined by narrow channels (Lucas: more lakes, of
 # other kinds). [Claude, revisar]
 site_head DunaNorthBrines
+printf '\t\tcopies = 2\n'
 node 84.5 -60 900 400 40 lake "" "" "0.14,0.08,0.06"
 node 85.2 -52 950 650 55 lake "" "" "0.14,0.08,0.06"
 node 85.9 -45 1000 350 35 lake "" "" "0.14,0.08,0.06"
@@ -99,6 +101,7 @@ edge 0 1 0.35 0.06; edge 1 2 0.35 0.06
 printf '\t}\n'
 # A film of brine 3 km across and a few metres deep, under the southern ice beside the South Polar Lake.
 site_head DunaSouthBrineFilm
+printf '\t\tcopies = 2\n'
 node -80.5 -20 1100 3200 12 lake "" "" "0.14,0.08,0.06"
 printf '\t}\n'
 site_head DunaCanyonCaves

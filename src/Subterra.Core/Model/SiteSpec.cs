@@ -30,6 +30,18 @@ namespace Subterra.Core.Model
         /// </summary>
         public string SnapBiome { get; set; }
 
+        /// <summary>
+        /// Sealed copies of the site spread over the body (Lucas: no feature unique to a planet; the named one is the only one
+        /// open from the surface, the others are reached by drilling): made at load, in its biome (snapBiome) or its band of
+        /// latitude, away from other sites, the same in every game.
+        /// </summary>
+        public int Copies { get; set; }
+
+        /// <summary>Latitudes (degrees) the copies may lie between; NaN: the original's, 15 degrees either way, its hemisphere.</summary>
+        public double CopyLatMin { get; set; } = double.NaN;
+
+        public double CopyLatMax { get; set; } = double.NaN;
+
         /// <summary>Set once the network has grown (a site is compiled again when a game loads again).</summary>
         public bool Elaborated { get; set; }
 

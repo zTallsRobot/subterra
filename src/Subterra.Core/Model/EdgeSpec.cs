@@ -3,6 +3,8 @@ namespace Subterra.Core.Model
     /// <summary>A tube between two nodes of a site.</summary>
     public sealed class EdgeSpec
     {
+        public EdgeSpec Clone() => (EdgeSpec)MemberwiseClone();
+
         public int From { get; set; }
 
         public int To { get; set; }

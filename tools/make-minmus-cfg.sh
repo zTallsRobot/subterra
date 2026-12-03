@@ -57,6 +57,7 @@ printf '\t}\n'
 
 # Central Geode: sealed, 40 m under a highland plateau; dig down to it.
 site_head MinmusCentralGeode
+printf '\t\tcopies = 3\n'
 node "${GEODE[0]}" "${GEODE[1]}" 40 50 35 geode
 printf '\t}\n'
 
@@ -96,6 +97,7 @@ printf '\tOCEAN\n\t{\n\t\tceilingPole = 600\n\t\tceilingEquator = 1500\n\t\tthic
 # (Lucas): tiger stripes over it as on Enceladus (fissures between ridges, jets of ice along them), a vent in the middle
 # one, a conduit down to the water. [Claude, revisar]
 site_head MinmusMintLake
+printf '\t\tcopies = 3\n'
 node 12 78 350 700 110 lake 12 "" "0.07,0.20,0.15"
 printf '\t}\n'
 fissures MinmusMintLakeStripes 12 78 1100 40 20 10 4 220 35

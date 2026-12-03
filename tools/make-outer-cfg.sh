@@ -73,6 +73,7 @@ edge 0 1 0.5 0.1; edge 1 2 0.5 0.1
 printf '\t}\n'
 # Salt Dome: a big hollow chamber inside a salt dome, sealed (dig to it).
 site_head EveSaltDome
+printf '\t\tcopies = 2\n'
 node "${DOME[0]}" "${DOME[1]}" 80 200 120 geode
 printf '\t}\n'
 # Explodium pools in a third of the rooms of Eve's karst. [Claude, revisar]
@@ -116,13 +117,16 @@ for i in 0 1 2 3 4 5; do edge $i $((i + 1)) 0.4 0.06; done
 printf '\t}\n'
 # A lake under the north polar cap (Lucas, part 4: subglacial lakes), sealed: reached by drilling. [Claude, revisar]
 site_head LaytheNorthPolarLake
+printf '\t\tcopies = 2\n'
 node 86 120 1400 1500 180 lake "" "" "0.06,0.14,0.20"
 printf '\t}\n'
 # A thin, wide lake and a chain of three under the same cap (Lucas: lakes like Whillans; more than one per pole). [Claude, revisar]
 site_head LaytheWhillansLake
+printf '\t\tcopies = 2\n'
 node 83 -40 900 3800 12 lake "" "" "0.06,0.14,0.20"
 printf '\t}\n'
 site_head LaytheLakeChain
+printf '\t\tcopies = 1\n'
 node 87.5 40 1500 600 70 lake "" "" "0.06,0.14,0.20"
 node 88.2 60 1550 900 90 lake "" "" "0.06,0.14,0.20"
 node 88.6 85 1600 500 60 lake "" "" "0.06,0.14,0.20"
@@ -131,6 +135,7 @@ printf '\t}\n'
 # The Hot Spring (Lucas: more kinds of lake): warm, mineral water under the island tube, its walls and floor furred with
 # glowing bacterial mats, orange and green as in Earth's hot springs. [Claude, revisar]
 site_head LaytheHotSpring
+printf '\t\tcopies = 3\n'
 node -44.20 -19.05 180 350 45 lake "" "" "0.10,0.22,0.18"
 printf '\t}\n'
 field LaytheIslands lava "Dunes, Shores, Crescent Bay, Crater Island, Peaks" 2 "10, 60" "800, 6000" "10, 60" "800, 3000" 0.6 0.1 0.6 92
@@ -175,6 +180,7 @@ printf '\t}\n'
 # The Brine Reservoir (as the one under Ceres's Occator crater): a lens of brine 5 km under a crater (the deepest a site goes), a conduit up to the
 # surface through which it reaches the crater floor and leaves its salts; moved at load into an impact crater. [Claude, revisar]
 site_head DresBrineReservoir
+printf '\t\tcopies = 4\n'
 printf '\t\tsnapBiome = Impact Craters\n'
 node 25 60 4800 2400 260 lake 8 "" "0.30,0.26,0.16"
 printf '\t}\n'
@@ -299,6 +305,8 @@ icy() { # body prefix temp comment siteName lat0 lon0 lat1 lon1 fieldBiomes seed
     [ -z "$entry" ] && continue
     read lname llat llon ldepth lradius lheight lcolour lvent ldome ldomeh <<<"$entry"
     site_head $lname
+    # Sealed copies elsewhere under the ice (Lucas: no feature unique to a world). [Claude, revisar]
+    printf '\t\tcopies = 2\n'
     node $llat $llon $ldepth $lradius $lheight lake "$lvent" "" "$lcolour"
     printf '\t}\n'
     # Tiger stripes over the lake, as Enceladus's (Lucas: the domes looked like pimples; "hazlo como encelado"): four

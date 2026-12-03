@@ -26,6 +26,9 @@ namespace Subterra.Core.Model
     /// <summary>A tube graph node: position, roof depth (m under the local terrain), cross-section and feature.</summary>
     public sealed class NodeSpec
     {
+        /// <summary>A shallow copy (its values; a water colour array is shared, never changed).</summary>
+        public NodeSpec Clone() => (NodeSpec)MemberwiseClone();
+
         public double Lat { get; set; }
 
         public double Lon { get; set; }

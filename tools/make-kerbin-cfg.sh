@@ -109,15 +109,18 @@ printf '\t}\n'
 # Lake Kostok (Lucas, part 4: subglacial lakes; after Lake Vostok): a lens of fresh water 3.5 km across under 2.2 km of
 # the south polar ice, sealed: reached by drilling, as Vostok was. [Claude, revisar]
 site_head KerbinLakeKostok
+printf '\t\tcopies = 3\n'
 node -84.5 40 2200 1750 220 lake "" "" "0.06,0.14,0.20"
 printf '\t}\n'
 # More lakes under the south polar ice, of other kinds (Lucas: lakes like Whillans, very thin but wide; more than one per pole).
 # Whillans Lake: a film of water a few metres deep spread over 4.5 km, 800 m under the ice, its roof almost touching its floor.
 site_head KerbinWhillansLake
+printf '\t\tcopies = 3\n'
 node -81.5 -35 800 4500 14 lake "" "" "0.07,0.13,0.18"
 printf '\t}\n'
 # The Ellsworth Chain: three lakes in a row joined by water channels under the ice, the meltwater draining from one to the next.
 site_head KerbinEllsworthChain
+printf '\t\tcopies = 2\n'
 node -86.2 150 1900 700 70 lake "" "" "0.06,0.14,0.20"
 node -86.9 158 1950 1100 95 lake "" "" "0.06,0.14,0.20"
 node -87.4 168 2000 600 60 lake "" "" "0.06,0.14,0.20"
@@ -126,6 +129,7 @@ printf '\t}\n'
 # The Salt Lake (Lucas: more kinds of lake): a brine pan under the desert, shallow and wide, its shores crusted with salt
 # cubes; moved at load into the Desert biome if it is not there. [Claude, revisar]
 site_head KerbinSaltLake
+printf '\t\tcopies = 3\n'
 printf '\t\tsnapBiome = Desert\n'
 node -6 -140 140 650 28 lake "" "" "0.24,0.21,0.13"
 printf '\t}\n'

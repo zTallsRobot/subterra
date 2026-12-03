@@ -136,6 +136,7 @@ namespace Subterra
             // Relief first: the named sites below sample the terrain it shapes.
             PQSMod_SubterraRelief.Attach(runtime);
             AddCoreChamber(spec, body);
+            AddCopies(spec, body);
             foreach (SiteSpec site in spec.Sites)
             {
                 TubeNetwork network = CompileNamed(site, body, runtime.Relief);
@@ -166,6 +167,36 @@ namespace Subterra
             public LiveHeights(CelestialBody body) => this.body = body;
 
             public double SurfaceRadius(double latDeg, double lonDeg) => KspSampler.SurfaceRadius(body, latDeg, lonDeg);
+        }
+
+        // Sealed copies of the sites that ask for them (Lucas: no feature unique to a planet), spread over the body: the
+        // template is snapped into its biome first, and the copies kept to that biome too. [Claude, revisar]
+        private static void AddCopies(BodySpec spec, CelestialBody body)
+        {
+            var added = new List<SiteSpec>();
+            foreach (SiteSpec site in spec.Sites.ToList())
+            {
+                if (site.Copies <= 0)
+                {
+                    continue;
+                }
+
+                SnapToBiome(site, body);
+                Func<double, double, bool> allowed = null;
+                if (!string.IsNullOrEmpty(site.SnapBiome) && body.BiomeMap != null)
+                {
+                    string biome = site.SnapBiome;
+                    allowed = (lat, lon) => string.Equals(KspSampler.Biome(body, lat, lon), biome, StringComparison.OrdinalIgnoreCase);
+                }
+
+                var others = new List<SiteSpec>(spec.Sites);
+                others.AddRange(added);
+                List<SiteSpec> copies = Core.Procedural.SiteCopies.Make(site, others, body.Radius, allowed);
+                added.AddRange(copies);
+                Log.Info($"Site {site.Name}: {copies.Count} sealed copies of {site.Copies} on {body.bodyName}");
+            }
+
+            spec.Sites.AddRange(added);
         }
 
         /// <summary>The name of a body's core chamber site.</summary>

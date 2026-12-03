@@ -305,7 +305,24 @@ namespace Subterra.Core.Config
                 UnderRelief = r.Bool(node, "underRelief", false),
                 Network = r.Bool(node, "network", true),
                 SnapBiome = node.GetValue("snapBiome")?.Trim(),
+                Copies = (int)Math.Max(0, Math.Min(40, r.Double(node, "copies", 0))),
             };
+
+            // copyLatitude = min, max: where the copies may lie.
+            if (node.GetValue("copyLatitude") is string band)
+            {
+                List<string> parts = SplitList(band);
+                if (parts.Count == 2 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double lo)
+                    && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double hi))
+                {
+                    site.CopyLatMin = Math.Max(-90, Math.Min(lo, hi));
+                    site.CopyLatMax = Math.Min(90, Math.Max(lo, hi));
+                }
+                else
+                {
+                    r.Warn($"copyLatitude '{band}' is not 'min, max'; ignored");
+                }
+            }
 
             int index = 0;
             foreach (CfgNode n in node.GetNodes("NODE"))

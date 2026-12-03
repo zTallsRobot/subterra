@@ -112,8 +112,10 @@ namespace Subterra
 
             text.Append("\n\n").Append(Localizer.Format("#Subterra_Log_Meaning")).Append('\n').Append(Localizer.Format(key, BodyName(body)));
             // Every body's Core Chamber shares one story (told with the body's name).
+            // A sealed copy tells its template's story.
+            string loreName = site == null ? null : Subterra.Core.Procedural.SiteCopies.TemplateName(site.Name);
             string lore = site == null ? null
-                : Localizer.TryGetStringByTag("#Subterra_Lore_" + site.Name, out _) ? "#Subterra_Lore_" + site.Name
+                : Localizer.TryGetStringByTag("#Subterra_Lore_" + loreName, out _) ? "#Subterra_Lore_" + loreName
                 : site.Name.EndsWith("CoreChamber", StringComparison.Ordinal) ? "#Subterra_Lore_CoreChamber" : null;
             if (lore != null && LoreExperiments.Contains(experiment))
             {
