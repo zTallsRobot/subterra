@@ -626,7 +626,13 @@ namespace Subterra
             double px = r * 0.0015;
             foreach (Band b in bands)
             {
-                if (b.Bottom < r - 1)
+                if (b.IsOcean && ocean != null)
+                {
+                    // The ocean's ceiling and floor lines follow its shells too.
+                    Ring(s => ocean.CeilingRadius(Latitude(s)) + px, s => ocean.CeilingRadius(Latitude(s)) - px, line, 0.045f);
+                    Ring(s => ocean.FloorRadius(Latitude(s)) + px, s => ocean.FloorRadius(Latitude(s)) - px, line, 0.045f);
+                }
+                else if (b.Bottom < r - 1)
                 {
                     Annulus(b.Bottom - px, b.Bottom + px, line, 0.04f);
                 }
