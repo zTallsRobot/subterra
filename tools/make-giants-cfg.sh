@@ -31,3 +31,15 @@ giant() { # folder needs body prefix temp comment
   layer DiamondRain 760000 900000 0.35 2.0 4 "0.60,0.64,0.80"
   layer SuperionicIce 900000 1620000 0.5 2.5 4 "0.38,0.40,0.65"
   layer RockyCore 1620000 2145000 0.9 6.0 1 "0.45,0.40,0.35"; } | giant OPM OPM Neidon ND 52 "an ice giant like Neptune"
+
+# The Sun (Kerbol; Lucas: "también el sol"): as our Sun's, by shares of its radius (261 600 km): the photosphere (the
+# visible surface, a few hundred km), the convective zone down to 70 % of the radius (hot gas rising and sinking in
+# cells), the tachocline (a thin shear layer where the two zones meet; the Sun's magnetic field is thought to be wound up
+# there), the radiative zone (light takes some 100 000 years to work its way out), and the core inside a quarter of the
+# radius, where hydrogen fuses into helium at 15 million K. Temperatures: 5 772 K at the surface, about 2 million K at the
+# base of the convective zone, 7 million at the core's edge, 15.7 million at the centre. [Claude, revisar]
+{ layer Photosphere 0 500000 0.0 0.001 7 "0.66,0.60,0.36"
+  layer ConvectiveZone 500000 78480000 0.0 0.1 25.5 "0.66,0.40,0.14"
+  layer Tachocline 78480000 88944000 0.0 0.2 28.7 "0.62,0.30,0.14"
+  layer RadiativeZone 88944000 196200000 0.0 5 43.8 "0.66,0.56,0.30"
+  layer FusionCore 196200000 261600000 0.0 80 133 "0.66,0.66,0.60"; } | giant Stars "" Sun SN 5772 "a star like the Sun"

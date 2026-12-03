@@ -1002,7 +1002,7 @@ namespace Subterra
 
                 GUI.DrawTexture(new Rect(10, y + 3, 18, 14), Swatch(b.Colour), ScaleMode.StretchToFill);
                 if (GUI.Button(new Rect(34, y, keyRect.width - 120, KeyRow),
-                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? $", {b.Temperature.Value:F0} K" : "")}"), GUI.skin.label))
+                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? ", " + Kelvin(b.Temperature.Value) : "")}"), GUI.skin.label))
                 {
                     SetPeel(i);
                 }
@@ -1041,6 +1041,9 @@ namespace Subterra
         private readonly List<Block> blocks = new List<Block>();
 
         private static string Km(double m) => m >= 10000 ? Invariant($"{m / 1000:F0} km") : m >= 1000 ? Invariant($"{m / 1000:F1} km") : Invariant($"{m:F0} m");
+
+        // A temperature for the key: millions of kelvin as such (the Sun's core: 15.7 million K, not 15700000 K).
+        private static string Kelvin(double k) => k >= 1e6 ? Invariant($"{k / 1e6:0.#} MK") : Invariant($"{k:F0} K");
 
         private static Texture2D Swatch(Color c)
         {

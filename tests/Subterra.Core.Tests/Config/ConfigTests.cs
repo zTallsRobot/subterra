@@ -44,7 +44,8 @@ namespace Subterra.Core.Tests.Config
                 Assert.True(r.Warnings.Count == 0, Path.GetFileName(file) + ": " + string.Join("; ", r.Warnings));
                 // The planet packs' bodies (OPM, MPE) have their interiors only so far: no caves yet (Lucas, 2026-12-03).
                 bool pack = file.Contains(Path.DirectorySeparatorChar + "OPM" + Path.DirectorySeparatorChar) || file.Contains(Path.DirectorySeparatorChar + "MPE" + Path.DirectorySeparatorChar)
-                    || file.Contains(Path.DirectorySeparatorChar + "GasGiants" + Path.DirectorySeparatorChar);
+                    || file.Contains(Path.DirectorySeparatorChar + "GasGiants" + Path.DirectorySeparatorChar)
+                    || file.Contains(Path.DirectorySeparatorChar + "Stars" + Path.DirectorySeparatorChar);
                 if (!pack)
                 {
                     Assert.NotEmpty(r.Value.Sites);
