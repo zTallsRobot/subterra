@@ -209,7 +209,13 @@ PART 6 - Subsurface radar                                                 [DONE]
 PART 7 - Other planet packs, contracts, impacts                        [PLANNED]
 -------------------------------------------------------------------------------
   [PLANNED] Configs for Outer Planets Mod (OPM) and Minor Planets Expansion (MPE) (e.g. Vant as a Vesta analogue).
-  [PLANNED] Contracts (Contract Configurator) and achievements.
+  [DONE 2026-12-04, untested in game] Career: four contracts of KSP's own (no Contract Configurator): go inside a
+            named cave nobody entered, make N sure radar finds on a world, bring back or send home a core sample of a
+            layer, go D m under the ground (30/100/300 by prestige). Rewards weighted by the world (stock destination
+            weight). Finding caves pays in career and science games: first entry into a network (science, and funds
+            and reputation in career; named sites double), each radar find (a hint 0.3, a sure find 1, the n-th on a
+            world 1/(1+n/5)). Amounts [Claude, revisar].
+  [PLANNED] Achievements.
   [DONE, by AsteroidalDetail] Craters from impacts (asteroids, crashed ships): not built here.
   [PLANNED] Destruction with explosives (craters), using the same persistent rock edits as tunnels. Last, after the
             other parts. [Claude, revisar]

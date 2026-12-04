@@ -119,7 +119,15 @@ namespace Subterra
             // A lake is not a lava tube (Lucas: "Discovered: lava tube network South Polar Lake").
             bool lake = net.Site != null && net.Site.Nodes.Exists(n => n.Feature == Subterra.Core.Model.NodeFeature.Lake);
             Log.Info($"Discovered: {(lake ? "lake" : "cave network")} {net.Id}");
-            ScreenMessages.PostScreenMessage(Localizer.Format(lake ? "#Subterra_DiscoveredLake" : "#Subterra_Discovered", name), 6f, ScreenMessageStyle.UPPER_CENTER);
+            // Career and science games pay for the find (CareerRewards); the message says what.
+            string reward = CareerRewards.Entered(vessel.mainBody, net);
+            string text = Localizer.Format(lake ? "#Subterra_DiscoveredLake" : "#Subterra_Discovered", name);
+            if (reward.Length > 0)
+            {
+                text += "\n" + Localizer.Format("#Subterra_Reward_Found", reward);
+            }
+
+            ScreenMessages.PostScreenMessage(text, 6f, ScreenMessageStyle.UPPER_CENTER);
             if (SubterraGameParams.Waypoints)
             {
                 AddWaypoints(discovery);

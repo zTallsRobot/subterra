@@ -50,6 +50,34 @@ namespace Subterra
             return true;
         }
 
+        // Sure radar finds per body (CareerRewards: each one gives less science than the one before).
+        private readonly Dictionary<string, int> radarFinds = new Dictionary<string, int>();
+
+        public int RadarFinds(string body) => body != null && radarFinds.TryGetValue(body, out int n) ? n : 0;
+
+        public void AddRadarFind(string body)
+        {
+            if (body != null)
+            {
+                radarFinds[body] = RadarFinds(body) + 1;
+            }
+        }
+
+        /// <summary>Cave networks entered on <paramref name="body"/> (or everywhere when null).</summary>
+        public int DiscoveredOn(string body)
+        {
+            int n = 0;
+            foreach (Discovery d in discovered.Values)
+            {
+                if (body == null || d.Body == body)
+                {
+                    n++;
+                }
+            }
+
+            return n;
+        }
+
         public override void OnAwake()
         {
             Instance = this;
@@ -96,6 +124,13 @@ namespace Subterra
                 n.AddValue("ut", c.Value.ut.ToString("R", CultureInfo.InvariantCulture));
             }
 
+            foreach (KeyValuePair<string, int> r in radarFinds)
+            {
+                ConfigNode n = node.AddNode("RADAR_FINDS");
+                n.AddValue("body", r.Key);
+                n.AddValue("count", r.Value.ToString(CultureInfo.InvariantCulture));
+            }
+
             ExcavationService.Save(node);
         }
 
@@ -136,6 +171,16 @@ namespace Subterra
                 {
                     double.TryParse(n.GetValue("ut"), NumberStyles.Float, CultureInfo.InvariantCulture, out double ut);
                     centres[body] = (n.GetValue("vessel"), ut);
+                }
+            }
+
+            radarFinds.Clear();
+            foreach (ConfigNode n in node.GetNodes("RADAR_FINDS"))
+            {
+                string body = n.GetValue("body");
+                if (!string.IsNullOrEmpty(body) && int.TryParse(n.GetValue("count"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+                {
+                    radarFinds[body] = count;
                 }
             }
 
