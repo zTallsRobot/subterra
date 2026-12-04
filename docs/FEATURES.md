@@ -221,7 +221,11 @@ PART 7 - Other planet packs, contracts, impacts                        [PLANNED]
             weight). Finding caves pays in career and science games: first entry into a network (science, and funds
             and reputation in career; named sites double), each radar find (a hint 0.3, a sure find 1, the n-th on a
             world 1/(1+n/5)). Amounts [Claude, revisar].
-  [PLANNED] Achievements.
+  [DONE 2026-12-04, untested in game] Achievements: 17 goals reached once per game (caves entered 1/10/50, worlds 3/8,
+            named caves 5, 100 m and 1 km under the ground, a kerbal on foot in a cave, a hidden ocean, a sealed lake, a
+            crystal room, a tunnel of your own, 10 sure radar finds, core samples of 10 layers, the centre of a world or
+            of an asteroid). Kept in the save with craft and date, told on screen, listed in the guide. Trophies only.
+            [Claude, revisar]
   [DONE 2026-12-04, untested in game] Drilling into AsteroidalDetail's asteroids (AD 0.1.63 InteriorApi, read by
             reflection): the core drill resting on one bores to its centre through the layers AD works out (by size
             and type; crust, mantle and core only in classes J and K), a core sample per layer, caves in classes I-K

@@ -50,10 +50,52 @@ namespace Subterra
             return true;
         }
 
+        /// <summary>The bodies (and "AD:" asteroids) whose centre was reached.</summary>
+        public IEnumerable<string> Centres => centres.Keys;
+
+        // Achievements earned (SubterraAchievements): id -> who and when.
+        private readonly Dictionary<string, (string vessel, double ut)> achievements = new Dictionary<string, (string vessel, double ut)>();
+
+        public bool HasAchievement(string id) => achievements.ContainsKey(id);
+
+        public bool AchievementOf(string id, out string vessel, out double ut)
+        {
+            bool has = achievements.TryGetValue(id, out (string vessel, double ut) a);
+            vessel = a.vessel;
+            ut = a.ut;
+            return has;
+        }
+
+        /// <summary>Records an achievement; true the first time.</summary>
+        public bool Earn(string id, string vessel, double ut)
+        {
+            if (achievements.ContainsKey(id))
+            {
+                return false;
+            }
+
+            achievements[id] = (vessel, ut);
+            return true;
+        }
+
         // Sure radar finds per body (CareerRewards: each one gives less science than the one before).
         private readonly Dictionary<string, int> radarFinds = new Dictionary<string, int>();
 
         public int RadarFinds(string body) => body != null && radarFinds.TryGetValue(body, out int n) ? n : 0;
+
+        public int RadarFindsTotal
+        {
+            get
+            {
+                int n = 0;
+                foreach (int c in radarFinds.Values)
+                {
+                    n += c;
+                }
+
+                return n;
+            }
+        }
 
         public void AddRadarFind(string body)
         {
@@ -131,6 +173,14 @@ namespace Subterra
                 n.AddValue("count", r.Value.ToString(CultureInfo.InvariantCulture));
             }
 
+            foreach (KeyValuePair<string, (string vessel, double ut)> a in achievements)
+            {
+                ConfigNode n = node.AddNode("ACHIEVEMENT");
+                n.AddValue("id", a.Key);
+                n.AddValue("vessel", a.Value.vessel ?? "");
+                n.AddValue("ut", a.Value.ut.ToString("R", CultureInfo.InvariantCulture));
+            }
+
             ExcavationService.Save(node);
         }
 
@@ -181,6 +231,17 @@ namespace Subterra
                 if (!string.IsNullOrEmpty(body) && int.TryParse(n.GetValue("count"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
                 {
                     radarFinds[body] = count;
+                }
+            }
+
+            achievements.Clear();
+            foreach (ConfigNode n in node.GetNodes("ACHIEVEMENT"))
+            {
+                string id = n.GetValue("id");
+                if (!string.IsNullOrEmpty(id))
+                {
+                    double.TryParse(n.GetValue("ut"), NumberStyles.Float, CultureInfo.InvariantCulture, out double ut);
+                    achievements[id] = (n.GetValue("vessel"), ut);
                 }
             }
 

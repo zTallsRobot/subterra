@@ -19,7 +19,7 @@ namespace Subterra
         public static readonly string[] Topics =
         {
             "Start", "Caves", "Worlds", "Underground", "Layers", "LayerMap", "Geology", "Radar", "Scansat", "Drilling",
-            "Digging", "Explosives", "Winch", "Water", "Science", "Asteroids", "Compat", "Settings",
+            "Digging", "Explosives", "Winch", "Water", "Science", "Asteroids", "Achievements", "Compat", "Settings",
         };
 
         private const float TextWidth = 600f, Height = 560f;
@@ -138,6 +138,12 @@ namespace Subterra
             textScroll = GUILayout.BeginScrollView(textScroll, GUILayout.Width(TextWidth + 20f), GUILayout.Height(Height));
             GUILayout.Label(Localizer.Format("#Subterra_Help_" + Topics[topic] + "_title"), title);
             GUILayout.Label(Localizer.Format("#Subterra_Help_" + Topics[topic] + "_text").Replace("\\n", "\n"), body, GUILayout.Width(TextWidth));
+            if (Topics[topic] == "Achievements")
+            {
+                // The list itself, from the save: done (when, by which craft) or not yet.
+                GUILayout.Label(SubterraAchievements.ListText(), body, GUILayout.Width(TextWidth));
+            }
+
             GUILayout.EndScrollView();
             GUILayout.EndHorizontal();
 

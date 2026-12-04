@@ -121,7 +121,7 @@ namespace Subterra
             }
         }
 
-        private static bool IsNamed(BodyRuntime runtime, string id)
+        internal static bool IsNamed(BodyRuntime runtime, string id)
         {
             foreach (TubeNetwork net in runtime.Catalog.Named)
             {
