@@ -1,0 +1,50 @@
+namespace Subterra.Core.Radar
+{
+    /// <summary>
+    /// Folds a <see cref="CoverageGrid"/> (quarter degrees) into SCANsat's 1-degree coverage grid ([longitude, latitude],
+    /// 360 x 180, longitude -180 and latitude -90 at index 0, a bit per scan type), for the SCANsat bridge. A degree is
+    /// covered once any of its 16 cells was scanned. Bits are only ever added.
+    /// </summary>
+    public static class ScanFold
+    {
+        public const int Width = 360, Height = 180;
+
+        private const int PerDegree = 4;
+
+        /// <summary>Sets <paramref name="types"/> on every degree of <paramref name="coverage"/> with a scanned cell; returns the degrees that gained a bit.</summary>
+        public static int Fold(CoverageGrid grid, short[,] coverage, short types)
+        {
+            int gained = 0;
+            for (int lat = 0; lat < Height; lat++)
+            {
+                for (int lon = 0; lon < Width; lon++)
+                {
+                    if ((coverage[lon, lat] & types) == types || !Scanned(grid, lat, lon))
+                    {
+                        continue;
+                    }
+
+                    coverage[lon, lat] |= types;
+                    gained++;
+                }
+            }
+
+            return gained;
+        }
+
+        /// <summary>Whether any quarter-degree cell inside the degree (latitude index, longitude index) was scanned.</summary>
+        public static bool Scanned(CoverageGrid grid, int lat, int lon)
+        {
+            int row0 = lat * PerDegree, col0 = lon * PerDegree;
+            for (int r = row0; r < row0 + PerDegree; r++)
+            {
+                if (grid.SumRow(r, col0, col0 + PerDegree - 1) > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+}
