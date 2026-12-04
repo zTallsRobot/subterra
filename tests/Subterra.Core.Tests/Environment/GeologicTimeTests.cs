@@ -61,5 +61,45 @@ namespace Subterra.Core.Tests.Environment
             Assert.Equal(1000, age.YoungMyr);
             Assert.Equal("Volcanic", age.Unit);
         }
+
+        [Fact]
+        public void EachMareFloodedAtItsOwnTime()
+        {
+            // Lucas: do the outer layers have different ages by place? Regional rock does.
+            LayerSpec mare = L("MareBasalt");
+            LayerAge whole = GeologicTime.AgeOf(mare, "Mun");
+            var seen = new HashSet<double>();
+            foreach (string biome in new[] { "Midlands", "Lowlands", "East Crater", "Northwest Crater", "Farside Crater", "Twin Craters" })
+            {
+                LayerAge here = GeologicTime.AgeOf(mare, "Mun", biome);
+                Assert.InRange(here.OldMyr, whole.YoungMyr, whole.OldMyr + 1e-9);
+                Assert.InRange(here.YoungMyr, whole.YoungMyr - 1e-9, whole.OldMyr);
+                Assert.Equal(GeologicTime.PlaceShare * (whole.OldMyr - whole.YoungMyr), here.OldMyr - here.YoungMyr, 6);
+                // The same place always gives the same age.
+                Assert.Equal(here.OldMyr, GeologicTime.AgeOf(mare, "Mun", biome).OldMyr);
+                seen.Add(here.OldMyr);
+            }
+
+            Assert.True(seen.Count >= 5, seen.Count + " different ages");
+        }
+
+        [Fact]
+        public void GlobalUnitsAndTheCfgsAgesDoNotVary()
+        {
+            Assert.Equal(GeologicTime.AgeOf(L("IronCore"), "Duna").OldMyr, GeologicTime.AgeOf(L("IronCore"), "Duna", "Highlands").OldMyr);
+            Assert.Equal(GeologicTime.AgeOf(L("Regolith"), "Mun").OldMyr, GeologicTime.AgeOf(L("Regolith"), "Mun", "Midlands").OldMyr);
+            var set = new LayerSpec { Name = "MareBasalt", AgeOldMyr = 1200, AgeYoungMyr = 1000 };
+            Assert.Equal(1200, GeologicTime.AgeOf(set, "Mun", "Midlands").OldMyr);
+            Assert.Equal(GeologicTime.AgeOf(L("MareBasalt"), "Mun").OldMyr, GeologicTime.AgeOf(L("MareBasalt"), "Mun", null).OldMyr);
+        }
+
+        [Fact]
+        public void RockStillFormingStaysYoungEverywhere()
+        {
+            // Kerbin's sediments are still being laid down: each place began at its own time and goes on to now.
+            LayerAge here = GeologicTime.AgeOf(L("Limestone"), "Kerbin", "Shores");
+            Assert.Equal(0, here.YoungMyr);
+            Assert.InRange(here.OldMyr, 0.4 * 540, 540);
+        }
     }
 }

@@ -109,6 +109,7 @@ namespace Subterra
 
         private List<SeenLayer> lastLayers;
         private string lastLayersBody;
+        private string lastLayersBiome;
         private bool layersWindow;
         // Placed on first show (Unity's Screen may not be read while the module is constructed).
         private Rect layersRect = new Rect(-1, 140, 520, 120);
@@ -464,6 +465,7 @@ namespace Subterra
             string biome = KspSampler.Biome(vessel.mainBody, lat, lon);
             lastLayers = LayerReading.FromSample(runtime.Strata.Spans(biome), seen);
             lastLayersBody = vessel.mainBody.bodyName;
+            lastLayersBiome = biome;
             double deepest = lastLayers.Count > 0 ? lastLayers[lastLayers.Count - 1].Top : 0;
             uiLayers = Localizer.Format("#Subterra_Radar_LayersValue", lastLayers.Count, deepest.ToString("F0"));
         }
@@ -495,7 +497,7 @@ namespace Subterra
                 GUILayout.Label(Localizer.Format("#Subterra_Radar_LayersHint"), wrap);
                 foreach (SeenLayer seen in lastLayers)
                 {
-                    LayerAge age = GeologicTime.AgeOf(seen.Layer, lastLayersBody);
+                    LayerAge age = GeologicTime.AgeOf(seen.Layer, lastLayersBody, lastLayersBiome);
                     string depth = seen.Bottom.HasValue
                         ? Localizer.Format("#Subterra_Radar_LayersSpan", seen.Top.ToString("F0"), seen.Bottom.Value.ToString("F0"))
                         : Localizer.Format("#Subterra_Radar_LayersBelow", seen.Top.ToString("F0"));

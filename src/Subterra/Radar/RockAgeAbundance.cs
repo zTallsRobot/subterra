@@ -9,7 +9,8 @@ namespace Subterra
     /// <summary>
     /// The abundance of the <c>SubterraRockAge</c> resource: the geologic map as SCANsat draws it (Lucas: "un mapa
     /// geológico" in SCANsat). At a point it is the age of the rock there (<see cref="GeologicMap.RockAt"/>: the rock under
-    /// the regolith, or a fresh crater's breccia), in hundreds of millions of years read as a percentage: 39% is 3.9 Gyr.
+    /// the regolith, or a fresh crater's breccia; its age where it is, since regional rock formed at different times in
+    /// different places, <see cref="GeologicTime.AgeOf(LayerSpec, string, string)"/>), in hundreds of millions of years read as a percentage: 39% is 3.9 Gyr.
     /// <see cref="ResourcePatch"/> returns it from <c>ResourceMap.GetAbundance</c>; SCANsat shows it wherever its resource
     /// scanners (or Subterra's radar, through <see cref="ScansatBridge"/>) have covered the ground.
     ///
@@ -31,7 +32,8 @@ namespace Subterra
             public IReadOnlyList<InclusionSpec> Blocks;
             public List<ExposedBlock> Exposed = new List<ExposedBlock>();
             public readonly Dictionary<string, LayerSpec> RockByBiome = new Dictionary<string, LayerSpec>();
-            public readonly Dictionary<LayerSpec, float> Share = new Dictionary<LayerSpec, float>();
+            public readonly Dictionary<LayerSpec, float> BlockShare = new Dictionary<LayerSpec, float>();
+            public readonly Dictionary<string, float> BiomeShare = new Dictionary<string, float>();
         }
 
         /// <summary>Remembers the main thread (the loader calls it): the terrain is read only there.</summary>
@@ -40,7 +42,7 @@ namespace Subterra
         /// <summary>The share at a point of <paramref name="body"/> (degrees); 0 for a body Subterra does not run on.</summary>
         public static float At(CelestialBody body, double lat, double lon)
         {
-            LayerSpec rock = RockAt(body, lat, lon, out State state);
+            LayerSpec rock = RockAt(body, lat, lon, out State state, out string biome);
             if (rock == null)
             {
                 return 0f;
@@ -48,18 +50,30 @@ namespace Subterra
 
             lock (Gate)
             {
-                if (!state.Share.TryGetValue(rock, out float share))
+                // A block (a crater's breccia) has one age; a column's rock has its place's.
+                if (biome == null)
                 {
-                    share = (float)GeologicMap.AgeShare(GeologicTime.AgeOf(rock, body.bodyName));
-                    state.Share[rock] = share;
+                    if (!state.BlockShare.TryGetValue(rock, out float share))
+                    {
+                        share = (float)GeologicMap.AgeShare(GeologicTime.AgeOf(rock, body.bodyName));
+                        state.BlockShare[rock] = share;
+                    }
+
+                    return share;
                 }
 
-                return share;
+                if (!state.BiomeShare.TryGetValue(biome, out float here))
+                {
+                    here = (float)GeologicMap.AgeShare(GeologicTime.AgeOf(rock, body.bodyName, biome));
+                    state.BiomeShare[biome] = here;
+                }
+
+                return here;
             }
         }
 
         /// <summary>The rock the geologic map shows at a point, or null.</summary>
-        public static LayerSpec RockAt(CelestialBody body, double lat, double lon) => RockAt(body, lat, lon, out _);
+        public static LayerSpec RockAt(CelestialBody body, double lat, double lon) => RockAt(body, lat, lon, out _, out _);
 
         /// <summary>The blocks that come up to the ground on <paramref name="body"/> now (main thread), or none.</summary>
         public static List<ExposedBlock> Exposed(CelestialBody body)
@@ -81,9 +95,11 @@ namespace Subterra
             }
         }
 
-        private static LayerSpec RockAt(CelestialBody body, double lat, double lon, out State state)
+        // The rock, and the biome whose column gave it (null for a block).
+        private static LayerSpec RockAt(CelestialBody body, double lat, double lon, out State state, out string biome)
         {
             state = null;
+            biome = null;
             if (body == null || double.IsNaN(lat) || double.IsNaN(lon) || double.IsInfinity(lon)
                 || !BodyRegistry.Instance.TryGet(body, out BodyRuntime runtime))
             {
@@ -97,13 +113,18 @@ namespace Subterra
                 return block.Layer;
             }
 
-            string biome = KspSampler.Biome(body, lat, lon) ?? "";
+            biome = KspSampler.Biome(body, lat, lon) ?? "";
             lock (Gate)
             {
                 if (!state.RockByBiome.TryGetValue(biome, out LayerSpec rock))
                 {
                     rock = GeologicMap.ColumnRock(runtime.Strata, body.bodyName, biome);
                     state.RockByBiome[biome] = rock;
+                }
+
+                if (rock == null)
+                {
+                    biome = null;
                 }
 
                 return rock;

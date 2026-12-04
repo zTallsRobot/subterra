@@ -146,6 +146,46 @@ namespace Subterra.Core.Environment
             return told;
         }
 
+        /// <summary>Share of a regional layer's span one place takes (its own lava flows, its own basin's fill).</summary>
+        public const double PlaceShare = 0.35;
+
+        /// <summary>
+        /// When <paramref name="layer"/> formed at a place of <paramref name="body"/> (its surface biome,
+        /// <paramref name="biome"/>). Lucas asked whether the outer layers have different ages by place: regional rock did
+        /// not form everywhere at once (each mare flooded at its own time, each basin filled at its own pace), so a volcanic,
+        /// sedimentary, hydrated, ice or basin-breccia layer, or the ancient crust, takes at each biome a part
+        /// (<see cref="PlaceShare"/>) of its whole span, placed by the place's name; one still forming (its span reaching
+        /// now) began at a place-dependent time and is still forming there. Global units (primordial, core and mantle,
+        /// regolith, impacts, active ones), layers whose cfg gives the ages, and no biome keep the whole span. [Claude, revisar]
+        /// </summary>
+        public static LayerAge AgeOf(LayerSpec layer, string body, string biome)
+        {
+            LayerAge whole = AgeOf(layer, body);
+            if (string.IsNullOrEmpty(biome) || layer == null || layer.AgeOldMyr != null || !Regional(whole.Unit))
+            {
+                return whole;
+            }
+
+            double span = whole.OldMyr - whole.YoungMyr;
+            if (!(span > 0))
+            {
+                return whole;
+            }
+
+            double u = (Numerics.Hash.Of((body ?? "") + "/" + biome + "/" + layer.Name) % 100000) / 100000.0;
+            if (whole.YoungMyr <= 0)
+            {
+                return new LayerAge(span * (1 - PlaceShare * 1.6 * u), 0, whole.Unit);
+            }
+
+            double young = whole.YoungMyr + u * span * (1 - PlaceShare);
+            return new LayerAge(young + span * PlaceShare, young, whole.Unit);
+        }
+
+        /// <summary>Units whose age varies from place to place (<see cref="AgeOf(LayerSpec, string, string)"/>).</summary>
+        public static bool Regional(string unit) =>
+            unit == "Volcanic" || unit == "Sedimentary" || unit == "Hydrated" || unit == "Ice" || unit == "Bombardment" || unit == "AncientCrust";
+
         private static bool Has(string name, params string[] words)
         {
             foreach (string w in words)

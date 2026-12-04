@@ -339,7 +339,10 @@ namespace Subterra
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Heat", top.HasValue ? N(top.Value) : "-", bottom.HasValue ? N(bottom.Value) : "-"));
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Weight", N(weight, "0.#")));
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Holds", holds));
-            Subterra.Core.Environment.LayerAge age = Subterra.Core.Environment.GeologicTime.AgeOf(layer, body.bodyName);
+            // Its age where it was drilled (regional rock formed at different times in different places): the vessel's place.
+            Vessel drill = FlightGlobals.ActiveVessel;
+            string place = drill != null && drill.mainBody == body ? KspSampler.Biome(body, drill.latitude, drill.longitude) : null;
+            Subterra.Core.Environment.LayerAge age = Subterra.Core.Environment.GeologicTime.AgeOf(layer, body.bodyName, place);
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Age", GeologyText.Span(age), GeologyText.Intervals(body.bodyName, age), GeologyText.Unit(age.Unit)));
             text.Append("\n\n").Append(Localizer.Format("#Subterra_Log_Meaning")).Append('\n').Append(meaning);
             return text.ToString();
