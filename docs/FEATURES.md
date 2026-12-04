@@ -195,6 +195,14 @@ PART 6 - Subsurface radar                                                 [DONE]
   [DONE, alonso, merged 2026-11-25] SR-E "Eco" orbital radar sounder, SG-P "Plomada" gravimeter, SG-Z "Zahori"
             ground radar: find hidden caves, oceans, water and layers; detections become waypoints; 3D wireframe of
             detected voids. Subterra radar layer on the map and a SCANsat layer; SubterraCavity resource.
+  [DONE 2026-12-04, untested in game] Geologic map: the rock at each place's surface (under the loose dust) and its
+            age. SCANsat layer SubterraRockAge (age in hundreds of Myr, its own colours); a Geology mode of the map
+            layer (colour per kind of unit, a key of the rocks seen, only scanned ground). The rock under an
+            AsteroidalDetail crater (its breccia) formed when it struck. [Claude, revisar]
+  [DONE 2026-12-04, untested in game] SCANsat both ways: SCANsat's high-res cameras and SAR find cave openings
+            (skylights) for Subterra, its low-res camera the widest ones as hints; its multispectral and resource
+            scans colour the geologic map; its resource scanners read out both Subterra layers (scansatPictures).
+  [DONE 2026-12-04, untested in game] The Zahori lists the layers it reads under it, with their ages.
 
 
 -------------------------------------------------------------------------------
@@ -217,3 +225,8 @@ Known issues
   - With Parallax, its rocks can float over a hole cut after they were placed (they move when the area reloads).
   - Ice caves look very bright under strong light.
   - Rarely, discovering a cave costs one slow frame (~16 ms).
+  - Lucas (2026-12-04): the Kerman Rille was "extremely buggy" on his last visit, a while ago (before the rille fixes
+    5248673, 65138a1, fdaf2ad?). No log of that visit was found; screenshots wanted.
+  - Lucas (2026-12-04): tunnels still leave small openings between their walls and the surface; he thinks the edge
+    between the two is not smoothed (90 degree corners). The terrain cut clips on a 1.25 m grid and the rim has an inner
+    wall; not reproduced yet: screenshots wanted.

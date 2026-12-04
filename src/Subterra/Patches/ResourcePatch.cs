@@ -14,7 +14,8 @@ namespace Subterra
     /// cave get the body's ENRICHMENT rules for that zone and rock layer. Stock drills work inside.
     /// Rules for resources the game does not know are dropped at load (one warning each).
     /// The same postfix gives <c>SubterraCavity</c> (the radar's layer for SCANsat) its abundance from this save's
-    /// detections, see <see cref="CavityAbundance"/>.
+    /// detections, see <see cref="CavityAbundance"/>, and <c>SubterraRockAge</c> (the geologic map) the age of the rock at the
+    /// point, see <see cref="RockAgeAbundance"/>.
     /// </summary>
     public static class ResourcePatch
     {
@@ -29,7 +30,7 @@ namespace Subterra
                 {
                     // R31: SubterraCavity's distribution is not empty (SCANsat would hide it), so without this patch
                     // stock's own value (0.1 to 0.8 everywhere) is what SCANsat and the KerbNet chart would show.
-                    Log.Warn("The 'resources' patch is not active: the SubterraCavity layer will show stock values (not radar detections) in SCANsat and the KerbNet chart until the patch is active again");
+                    Log.Warn("The 'resources' patch is not active: the SubterraCavity and SubterraRockAge layers will show stock values (not radar detections or rock ages) in SCANsat and the KerbNet chart until the patch is active again");
                 }
             };
             PatchManager.Register(Id, harmony => harmony.Patch(
@@ -103,6 +104,19 @@ namespace Subterra
             return CavityAbundance.At(FlightGlobals.Bodies[request.BodyId].bodyName, request.Latitude, request.Longitude);
         }
 
+        /// <summary>The age of the rock at the request's point (the geologic map); 0 for the stock summary, as for <see cref="Cavity"/>.</summary>
+        private static float RockAge(AbundanceRequest request)
+        {
+            if (request.ExcludeVariance || request.BodyId < 0 || request.BodyId >= FlightGlobals.Bodies.Count)
+            {
+                return 0f;
+            }
+
+            return RockAgeAbundance.At(FlightGlobals.Bodies[request.BodyId], request.Latitude, request.Longitude);
+        }
+
+        private static bool Virtual(string resource) => resource == CavityAbundance.ResourceName || resource == RockAgeAbundance.ResourceName;
+
         private static void Postfix(AbundanceRequest request, ref float __result)
         {
             try
@@ -113,12 +127,18 @@ namespace Subterra
                     return;
                 }
 
+                if (request.ResourceName == RockAgeAbundance.ResourceName)
+                {
+                    __result = RockAge(request);
+                    return;
+                }
+
                 __result = (float)Enrich(request, __result);
             }
             catch (Exception e)
             {
-                // Always answer 0 for SubterraCavity (R31): the value the original computed is stock's, not detections.
-                if (request.ResourceName == CavityAbundance.ResourceName)
+                // Always answer 0 for SubterraCavity (R31) and SubterraRockAge: the value the original computed is stock's.
+                if (Virtual(request.ResourceName))
                 {
                     __result = 0f;
                 }

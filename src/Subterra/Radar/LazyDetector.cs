@@ -134,7 +134,8 @@ namespace Subterra
                 swept = true;
                 foreach (string name in BodyRegistry.Instance.Bodies.Keys)
                 {
-                    if (scenario.TryCoverage(name, InstrumentKind.OrbitalRadar, out _) || scenario.TryCoverage(name, InstrumentKind.Gravimeter, out _))
+                    if (scenario.TryCoverage(name, InstrumentKind.OrbitalRadar, out _) || scenario.TryCoverage(name, InstrumentKind.Gravimeter, out _)
+                        || scenario.TryCoverage(name, InstrumentKind.Imager, out _))
                     {
                         StateOf(name).Dirty = true;
                     }
@@ -145,6 +146,15 @@ namespace Subterra
             {
                 scenario.TryCoverage(state.Name, InstrumentKind.OrbitalRadar, out CoverageGrid echo);
                 scenario.TryCoverage(state.Name, InstrumentKind.Gravimeter, out CoverageGrid gravity);
+                scenario.TryCoverage(state.Name, InstrumentKind.Imager, out CoverageGrid pictures);
+                if (!ReferenceEquals(pictures, state.Pictures))
+                {
+                    // The pictures' grid is not saved (the SCANsat bridge fills it from SCANsat's own coverage in every
+                    // scene), so a new one is only new coverage, never a reload.
+                    state.Pictures = pictures;
+                    state.Dirty = true;
+                }
+
                 if (!ReferenceEquals(echo, state.Echo) || !ReferenceEquals(gravity, state.Gravity))
                 {
                     // A grid that existed was replaced: a reload, which also reset the detections. Start this body
@@ -159,13 +169,14 @@ namespace Subterra
                     state.Dirty = true;
                 }
 
-                if (echo != null && echo.Version != state.EchoVersion || gravity != null && gravity.Version != state.GravityVersion)
+                if (echo != null && echo.Version != state.EchoVersion || gravity != null && gravity.Version != state.GravityVersion
+                    || pictures != null && pictures.Version != state.PicturesVersion)
                 {
                     state.Dirty = true;
                 }
 
                 CollectReady(state);
-                if (!state.Busy && (state.Dirty || state.Ready.Count > 0) && (echo != null || gravity != null))
+                if (!state.Busy && (state.Dirty || state.Ready.Count > 0) && (echo != null || gravity != null || pictures != null))
                 {
                     StartJob(state);
                 }
@@ -224,6 +235,7 @@ namespace Subterra
             // lands while the job runs moves the version again and makes the next tick look once more.
             state.EchoVersion = state.Echo?.Version ?? 0;
             state.GravityVersion = state.Gravity?.Version ?? 0;
+            state.PicturesVersion = state.Pictures?.Version ?? 0;
             var job = new JobResult
             {
                 State = state,
@@ -231,6 +243,7 @@ namespace Subterra
                 Scan = state.Dirty,
                 Echo = state.Echo,
                 Gravity = state.Gravity,
+                Pictures = state.Pictures,
                 Index = state.Index,
                 Signatures = state.Signatures,
                 Survey = state.Survey,
@@ -270,7 +283,7 @@ namespace Subterra
             job.Signatures = job.Signatures ?? new long[job.Index.CellCount];
             if (job.Scan)
             {
-                foreach (int index in job.Index.Changed(job.Echo, job.Gravity, job.Signatures))
+                foreach (int index in job.Index.Changed(job.Echo, job.Gravity, job.Pictures, job.Signatures))
                 {
                     if (!job.HasFields || catalog.IsCellReady(CellId.FromIndex(index, grid.N)))
                     {
@@ -339,7 +352,7 @@ namespace Subterra
         {
             for (int i = 0; i < targets.Count; i++)
             {
-                if (job.Survey.Evaluate(targets[i], job.Echo, job.Gravity, spansOf, job.Detections))
+                if (job.Survey.Evaluate(targets[i], job.Echo, job.Gravity, job.Pictures, spansOf, job.Detections))
                 {
                     job.TargetsEvaluated++;
                 }
@@ -506,7 +519,8 @@ namespace Subterra
 
         private void OnLevelRaised(NetworkDetection record, DetectionLevel level)
         {
-            if (applying && level == DetectionLevel.Hint)
+            // SCANsat's sharp pictures take a network straight to Detected (its opening seen): announced as well.
+            if (applying && (level == DetectionLevel.Hint || level == DetectionLevel.Detected && applyingKind == InstrumentKind.Imager))
             {
                 RadarMessages.Hint(applyingBody, 1, applyingKind);
             }
@@ -524,8 +538,8 @@ namespace Subterra
             /// <summary>Requested cells generated since the last job, to evaluate in the next one.</summary>
             public readonly List<int> Ready = new List<int>();
 
-            public CoverageGrid Echo, Gravity;
-            public int EchoVersion, GravityVersion;
+            public CoverageGrid Echo, Gravity, Pictures;
+            public int EchoVersion, GravityVersion, PicturesVersion;
             public CellCoverageIndex Index;
             public long[] Signatures;
             public OrbitalSurvey Survey = NewSurvey();
@@ -547,7 +561,7 @@ namespace Subterra
                 Survey = NewSurvey();
                 Ready.Clear();
                 Busy = false;
-                EchoVersion = GravityVersion = 0;
+                EchoVersion = GravityVersion = PicturesVersion = 0;
             }
 
             public static OrbitalSurvey NewSurvey() => new OrbitalSurvey(Instrument.Eco(), Instrument.Plomada());
@@ -562,7 +576,7 @@ namespace Subterra
             public bool HasFields;
             public BodyRuntime Runtime;
             public CelestialBody Body;
-            public CoverageGrid Echo, Gravity;
+            public CoverageGrid Echo, Gravity, Pictures;
             public CellCoverageIndex Index;
             public long[] Signatures;
             public OrbitalSurvey Survey;

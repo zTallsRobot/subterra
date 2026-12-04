@@ -39,9 +39,44 @@ namespace Subterra.Core.Radar
                     return g.Kind == ScanKind.Ground ? EvaluateGpr(inst, g, t, spans) : Detection.None;
                 case InstrumentKind.Seismic:
                     return g.Kind == ScanKind.SeismicShot ? EvaluateSeismic(g, t) : Detection.None;
+                case InstrumentKind.Imager:
+                    return g.Kind == ScanKind.Orbital ? EvaluateImager(g, t) : Detection.None;
                 default:
                     return Detection.None;
             }
+        }
+
+        /// <summary>Ground size (m) of a picture's pixel per metre of the altitude it stands for (20 km: 1 m).</summary>
+        public const double ImagerPixelPerAltitude = 5e-5;
+
+        /// <summary>A void counts as open to the sky (a skylight's shaft) when its roof is no deeper than this (m).</summary>
+        public const double ImagerOpenDepth = 1;
+
+        /// <summary>The ground size (m) of a picture's pixel taken as from <paramref name="altitude"/>.</summary>
+        public static double ImagerPixel(double altitude) => Math.Max(0.1, altitude * ImagerPixelPerAltitude);
+
+        // Pictures see only what opens to the sky: a skylight's shaft (a void whose roof is at the ground). Four pixels
+        // across, it is a hole in the picture, placed to within its own size; one pixel across, a dark smudge, a hint
+        // somewhere within 50 pixels. [Claude, revisar]
+        private static Detection EvaluateImager(ScanGeometry g, SubsurfaceTarget t)
+        {
+            if (t.Kind != TargetKind.Void || t.Depth > ImagerOpenDepth)
+            {
+                return Detection.None;
+            }
+
+            double pixel = ImagerPixel(g.Altitude);
+            if (t.Width >= 4 * pixel)
+            {
+                return new Detection(DetectionLevel.Detected, Math.Max(0.5 * t.Width, pixel), 0, t.Height);
+            }
+
+            if (t.Width >= pixel)
+            {
+                return new Detection(DetectionLevel.Hint, 50 * pixel, 0, t.Height);
+            }
+
+            return Detection.None;
         }
 
         // Voids, sealed chambers and water share the hole rules for radar and seismic.

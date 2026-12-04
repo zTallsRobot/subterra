@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using KSP.Localization;
 using KSP.UI.Screens;
+using Subterra.Core.Environment;
+using Subterra.Core.Model;
 using Subterra.Core.Radar;
 using UnityEngine;
 using static System.FormattableString;
@@ -32,6 +35,12 @@ namespace Subterra
     /// or the detections of the body changed. The paint runs on <see cref="WorkerPool.Shared"/>; the main thread
     /// only uploads the finished bytes (one SetPixelData of level 0 + Apply with mipmaps), picked up here and not through
     /// <c>PumpMain</c>, which only the Flight scene pumps.
+    ///
+    /// Two modes, switched in a small window that shows while the layer does: the radar (above) and the geologic map
+    /// (Lucas: a geologic map; SCANsat's instruments compatible): each place coloured by the kind of rock at its surface
+    /// (<see cref="GeologicMap"/>), where it was surveyed (Eco, Plomada, or SCANsat's multispectral and resource scanners,
+    /// <see cref="ScansatBridge"/>), with a key of the rocks seen. The map of rocks is built once per body (and again when
+    /// AsteroidalDetail's craters change) on a worker; repaints only mask it by the coverage. [Claude, revisar]
     /// </summary>
     public abstract class MapOverlay : MonoBehaviour
     {
@@ -61,6 +70,14 @@ namespace Subterra
         // The button state is the player's choice and outlives the scene (decidido por Claude, revisar).
         private static bool userShown = true;
 
+        // The mode is the player's choice too: the geologic map instead of the radar.
+        private static bool geology;
+
+        /// <summary>Opacity of the geologic map's colours.</summary>
+        public const byte GeologyAlpha = 150;
+
+        private const int ModeWindowWidth = 360;
+
         private GameObject sphere;
         private MeshRenderer meshRenderer;
         private Mesh mesh;
@@ -84,6 +101,18 @@ namespace Subterra
         private int paintedPlomadaVersion = -1;
         private int paintedSignature;
         private bool paintedAny;
+
+        // The geologic map: what the texture was painted from, the map of rocks (kept per body) and its key.
+        private bool paintedGeology;
+        private int paintedScansat = -1;
+        private object paintedExposed;
+        private UnitRaster raster;
+        private string rasterBody;
+        private object rasterStrata, rasterExposed;
+        private UnitRaster keyRaster;
+        private int[] keyShown;
+        private Rect modeRect = new Rect(10, 160, ModeWindowWidth, 60);
+        private Vector2 keyScroll;
 
         private readonly object resultGate = new object();
         private PaintResult ready;
@@ -116,6 +145,26 @@ namespace Subterra
         public Color32 PixelAt(double lat, double lon)
         {
             return texture == null ? default(Color32) : (Color32)texture.GetPixel(OverlayPainter.ColumnOf(TextureWidth, lon), OverlayPainter.RowOf(TextureHeight, lat));
+        }
+
+        /// <summary>Whether the layer shows the geologic map (else the radar).</summary>
+        public static bool GeologyMode
+        {
+            get => geology;
+            set
+            {
+                if (geology == value)
+                {
+                    return;
+                }
+
+                geology = value;
+                Log.Info("MapOverlay: " + (value ? "geologic map" : "radar"));
+                if (Instance != null)
+                {
+                    Instance.ForgetPainted();
+                }
+            }
         }
 
         /// <summary>The sphere is in the scene and enabled (diagnostics).</summary>
@@ -366,6 +415,11 @@ namespace Subterra
             paintedPlomadaVersion = -1;
             paintedSignature = 0;
             paintedAny = false;
+            paintedGeology = false;
+            paintedScansat = -1;
+            paintedExposed = null;
+            keyRaster = null;
+            keyShown = null;
             generation++;
             painting = false;
             lock (resultGate)
@@ -410,11 +464,32 @@ namespace Subterra
 
         // ------------------------------------------------------------------ painting
 
+        // After a change of mode: the next check paints again whatever it finds.
+        private void ForgetPainted()
+        {
+            paintedEco = null;
+            paintedPlomada = null;
+            paintedEcoVersion = -1;
+            paintedPlomadaVersion = -1;
+            paintedSignature = 0;
+            paintedAny = true;
+            paintedGeology = !geology;
+            paintedScansat = -1;
+            paintedExposed = null;
+            nextCheck = 0;
+        }
+
         private void CheckRepaint()
         {
             RadarScenario scenario = RadarScenario.Instance;
             if (scenario == null)
             {
+                return;
+            }
+
+            if (geology)
+            {
+                CheckGeology(scenario);
                 return;
             }
 
@@ -444,6 +519,7 @@ namespace Subterra
             paintedPlomadaVersion = plomadaVersion;
             paintedSignature = signature;
             paintedAny = any;
+            paintedGeology = false;
             painting = true;
             int forGeneration = generation;
             double radius = shown.Radius;
@@ -532,6 +608,16 @@ namespace Subterra
             }
 
             painting = false;
+            if (result.Raster != null)
+            {
+                raster = result.Raster;
+                rasterBody = result.RasterBody;
+                rasterStrata = result.RasterStrata;
+                rasterExposed = result.RasterExposed;
+            }
+
+            keyRaster = result.Geology ? result.Raster : null;
+            keyShown = result.Geology ? result.Shown : null;
             if (result.Pixels == null)
             {
                 // The paint failed: forget what was "painted" so the next check paints again, after a longer wait.
@@ -541,6 +627,7 @@ namespace Subterra
                 paintedPlomadaVersion = -1;
                 paintedSignature = 0;
                 paintedAny = true;
+                paintedScansat = -1;
                 PaintFailures++;
                 nextCheck = Time.realtimeSinceStartup + FailureBackoffSeconds;
                 if (!paintFailureLogged)
@@ -582,6 +669,194 @@ namespace Subterra
             public byte[] Pixels;
             public int Generation;
             public double PaintMs;
+
+            // The geologic map: the map of rocks it was painted from (and what it was built for), the cells shown per rock.
+            public bool Geology;
+            public UnitRaster Raster;
+            public string RasterBody;
+            public object RasterStrata, RasterExposed;
+            public int[] Shown;
+        }
+
+        // ------------------------------------------------------------------ the geologic map
+
+        private void CheckGeology(RadarScenario scenario)
+        {
+            string name = shown.bodyName;
+            nextCheck = Time.realtimeSinceStartup + RepaintSeconds;
+            if (!BodyRegistry.Instance.TryGet(shown, out BodyRuntime runtime))
+            {
+                // No layers for this world: nothing to colour (the key says so).
+                if (!paintedGeology || paintedAny)
+                {
+                    Clear();
+                    paintedGeology = true;
+                    paintedAny = false;
+                    keyRaster = null;
+                    keyShown = null;
+                }
+
+                return;
+            }
+
+            scenario.TryCoverage(name, InstrumentKind.OrbitalRadar, out CoverageGrid eco);
+            scenario.TryCoverage(name, InstrumentKind.Gravimeter, out CoverageGrid plomada);
+            short[,] scansat = Settings.Current.ScansatPictures ? ScansatBridge.Coverage(name) : null;
+            int scansatVersion = ScansatBridge.SnapshotsVersion;
+            List<ExposedBlock> exposed = RockAgeAbundance.Exposed(shown);
+            int ecoVersion = eco != null ? eco.Version : -1;
+            int plomadaVersion = plomada != null ? plomada.Version : -1;
+            bool unchanged = paintedGeology && eco == paintedEco && plomada == paintedPlomada && ecoVersion == paintedEcoVersion
+                && plomadaVersion == paintedPlomadaVersion && scansatVersion == paintedScansat && ReferenceEquals(exposed, paintedExposed);
+            if (unchanged)
+            {
+                return;
+            }
+
+            paintedGeology = true;
+            paintedEco = eco;
+            paintedPlomada = plomada;
+            paintedEcoVersion = ecoVersion;
+            paintedPlomadaVersion = plomadaVersion;
+            paintedScansat = scansatVersion;
+            paintedExposed = exposed;
+            paintedAny = true;
+            painting = true;
+            int forGeneration = generation;
+            Strata strata = runtime.Strata;
+            CelestialBody body = shown;
+            UnitRaster cached = raster != null && rasterBody == name && ReferenceEquals(rasterStrata, strata) && ReferenceEquals(rasterExposed, exposed) ? raster : null;
+            WorkerPool.Shared.Enqueue(() =>
+            {
+                var clock = Stopwatch.StartNew();
+                var result = new PaintResult { Generation = forGeneration, Geology = true };
+                try
+                {
+                    // Built once per body and set of blocks: a biome lookup per texel (KspSampler.Biome is safe here).
+                    UnitRaster map = cached ?? GeologicMap.Build(TextureWidth, TextureHeight, (la, lo) => KspSampler.Biome(body, la, lo), strata, name, exposed);
+                    var seen = new int[map.Rocks.Count];
+                    result.Pixels = GeologicMap.Paint(map, (la, lo) => Surveyed(eco, plomada, scansat, la, lo), GeologyAlpha, seen);
+                    result.Raster = map;
+                    result.RasterBody = name;
+                    result.RasterStrata = strata;
+                    result.RasterExposed = exposed;
+                    result.Shown = seen;
+                }
+                catch (Exception e)
+                {
+                    Log.Error($"MapOverlay: painting the geologic map of {name} failed: {e}");
+                    result.Pixels = null;
+                    result.Raster = null;
+                }
+                finally
+                {
+                    result.PaintMs = clock.Elapsed.TotalMilliseconds;
+                    lock (resultGate)
+                    {
+                        if (forGeneration == generation)
+                        {
+                            ready = result;
+                        }
+                    }
+                }
+            });
+        }
+
+        /// <summary>Whether a place counts as surveyed for the geologic map: either orbital instrument, or SCANsat's rock scans.</summary>
+        private static bool Surveyed(CoverageGrid eco, CoverageGrid plomada, short[,] scansat, double lat, double lon)
+        {
+            int row = CoverageGrid.RowOf(lat), column = CoverageGrid.ColumnOf(lon);
+            return eco != null && eco.GetCell(row, column) > 0 || plomada != null && plomada.GetCell(row, column) > 0
+                || ScansatBridge.Has(scansat, ScansatBridge.RockReading, lat, lon);
+        }
+
+        private void OnGUI()
+        {
+            if (shown == null || sphere == null || !sphere.activeInHierarchy || LayerMap.Active)
+            {
+                return;
+            }
+
+            modeRect.width = ModeWindowWidth;
+            modeRect = GUILayout.Window(GetInstanceID(), modeRect, ModeWindow, Localizer.Format("#Subterra_Overlay_Title"), GUILayout.Width(ModeWindowWidth));
+        }
+
+        private void ModeWindow(int id)
+        {
+            GUILayout.BeginHorizontal();
+            bool radar = GUILayout.Toggle(!geology, Localizer.Format("#Subterra_Overlay_Radar"), GUI.skin.button);
+            bool geo = GUILayout.Toggle(geology, Localizer.Format("#Subterra_Overlay_Geology"), GUI.skin.button);
+            GUILayout.EndHorizontal();
+            if (geo && !geology)
+            {
+                GeologyMode = true;
+            }
+            else if (radar && geology)
+            {
+                GeologyMode = false;
+            }
+
+            if (geology)
+            {
+                var wrap = new GUIStyle(GUI.skin.label) { wordWrap = true, fontSize = 11 };
+                GUILayout.Label(Localizer.Format("#Subterra_Overlay_GeologyHint"), wrap);
+                if (!BodyRegistry.Instance.TryGet(shown, out BodyRuntime _))
+                {
+                    GUILayout.Label(Localizer.Format("#Subterra_Overlay_NoGeology"), wrap);
+                }
+                else if (keyRaster == null || keyShown == null)
+                {
+                    GUILayout.Label(Localizer.Format("#Subterra_Overlay_Painting"), wrap);
+                }
+                else
+                {
+                    Key(wrap);
+                }
+            }
+
+            GUI.DragWindow();
+        }
+
+        // The rocks seen, the most widespread first: their colour, name, kind of unit and age.
+        private void Key(GUIStyle wrap)
+        {
+            var order = new List<int>();
+            for (int i = 0; i < keyShown.Length && i < keyRaster.Rocks.Count; i++)
+            {
+                if (keyShown[i] > 0)
+                {
+                    order.Add(i);
+                }
+            }
+
+            if (order.Count == 0)
+            {
+                GUILayout.Label(Localizer.Format("#Subterra_Overlay_NoneScanned"), wrap);
+                return;
+            }
+
+            order.Sort((a, b) => keyShown[b].CompareTo(keyShown[a]));
+            if (order.Count > 8)
+            {
+                keyScroll = GUILayout.BeginScrollView(keyScroll, GUILayout.Height(8 * 22));
+            }
+
+            foreach (int i in order)
+            {
+                LayerSpec rock = keyRaster.Rocks[i];
+                LayerAge age = keyRaster.Ages[i];
+                (byte r, byte g, byte b) c = GeologicMap.UnitColour(age.Unit);
+                string rockName = string.IsNullOrEmpty(rock.DisplayName) ? rock.Name : Localizer.Format(rock.DisplayName);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(LayerMap.Swatch(new Color32(c.r, c.g, c.b, 255)), GUILayout.Width(16), GUILayout.Height(16));
+                GUILayout.Label(Localizer.Format("#Subterra_Overlay_Row", rockName, GeologyText.Unit(age.Unit), GeologyText.Short(age)), wrap);
+                GUILayout.EndHorizontal();
+            }
+
+            if (order.Count > 8)
+            {
+                GUILayout.EndScrollView();
+            }
         }
 
         // ------------------------------------------------------------------ the sphere

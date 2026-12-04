@@ -6,6 +6,9 @@ namespace Subterra.Core.Radar
         Gravimeter,
         GroundRadar,
         Seismic,
+
+        /// <summary>Orbital pictures: SCANsat's cameras and its synthetic-aperture radar, through the SCANsat bridge.</summary>
+        Imager,
     }
 
     /// <summary>Fixed characteristics of one survey instrument. Immutable.</summary>
@@ -59,6 +62,27 @@ namespace Subterra.Core.Radar
             DynamicRangeDb = 70,
             ConeHalfAngleDeg = 40,
         };
+
+        /// <summary>
+        /// Orbital pictures (Lucas: SCANsat's instruments compatible with Subterra, as with AsteroidalDetail): SCANsat's
+        /// cameras and synthetic-aperture radar see the openings in the ground (a cave's skylights), not what is under it.
+        /// Their coverage is folded into a grid of this kind with the altitude standing for the pictures' sharpness: a
+        /// high-resolution scan as from <see cref="ImagerSharpAltitude"/>, a low-resolution one as from
+        /// <see cref="ImagerCoarseAltitude"/> (<see cref="DetectionModel.ImagerPixel"/>). [Claude, revisar]
+        /// </summary>
+        public static Instrument Imager() => new Instrument
+        {
+            Kind = InstrumentKind.Imager,
+            AltitudeMin = 1000,
+            AltitudeBest = ImagerSharpAltitude,
+            AltitudeMax = 4000000,
+        };
+
+        /// <summary>The altitude a high-resolution picture stands for: 1 m pixels.</summary>
+        public const double ImagerSharpAltitude = 20000;
+
+        /// <summary>The altitude a low-resolution picture stands for: 25 m pixels.</summary>
+        public const double ImagerCoarseAltitude = 500000;
 
         /// <summary>The seismic survey; its limits come from the shot geometry, not from the instrument.</summary>
         public static Instrument Seismic() => new Instrument { Kind = InstrumentKind.Seismic };

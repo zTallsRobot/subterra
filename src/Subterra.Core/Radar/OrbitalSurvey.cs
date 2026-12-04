@@ -25,7 +25,8 @@ namespace Subterra.Core.Radar
     /// Evaluates targets against the orbital coverage of a body: the radar sounder (Eco) with the coverage grid of
     /// <see cref="InstrumentKind.OrbitalRadar"/>, the gravimeter (Plomada) with that of
     /// <see cref="InstrumentKind.Gravimeter"/>, each from the best (lowest) altitude its grid holds at the target's
-    /// latitude and longitude. It remembers the coverage byte each target was last evaluated with, per instrument,
+    /// latitude and longitude, and the orbital pictures (SCANsat's cameras, <see cref="InstrumentKind.Imager"/>) with theirs.
+    /// It remembers the coverage byte each target was last evaluated with, per instrument,
     /// and evaluates a target again only when its byte improved, so a cell can be looked at again cheaply.
     /// Pure and not thread-safe: one user at a time (the lazy detector runs one job per body).
     /// </summary>
@@ -33,7 +34,7 @@ namespace Subterra.Core.Radar
     {
         private static readonly IReadOnlyList<LayerSpan> NoSpans = new LayerSpan[0];
 
-        // Per target: the echo byte in the low 8 bits and the gravity byte in the next 8.
+        // Per target: the echo byte in the low 8 bits, the gravity byte in the next 8, the pictures' byte in the next 8.
         private readonly Dictionary<SubsurfaceTarget, int> seen = new Dictionary<SubsurfaceTarget, int>();
 
         public OrbitalSurvey(Instrument eco, Instrument plomada)
@@ -45,6 +46,9 @@ namespace Subterra.Core.Radar
         public Instrument Eco { get; }
 
         public Instrument Plomada { get; }
+
+        /// <summary>The orbital pictures (SCANsat's cameras).</summary>
+        public Instrument Imager { get; } = Instrument.Imager();
 
         /// <summary>Targets remembered so far.</summary>
         public int Remembered => seen.Count;
@@ -68,6 +72,11 @@ namespace Subterra.Core.Radar
         /// is taken as no layers). Returns true if some instrument evaluated it.
         /// </summary>
         public bool Evaluate(SubsurfaceTarget target, CoverageGrid echo, CoverageGrid gravity,
+            Func<SubsurfaceTarget, IReadOnlyList<LayerSpan>> spansOf, List<SurveyResult> results) =>
+            Evaluate(target, echo, gravity, null, spansOf, results);
+
+        /// <summary>The same with the orbital pictures' grid as well (it may be null).</summary>
+        public bool Evaluate(SubsurfaceTarget target, CoverageGrid echo, CoverageGrid gravity, CoverageGrid pictures,
             Func<SubsurfaceTarget, IReadOnlyList<LayerSpan>> spansOf, List<SurveyResult> results)
         {
             if (target == null)
@@ -83,15 +92,16 @@ namespace Subterra.Core.Radar
             int row = CoverageGrid.RowOf(target.Lat), column = CoverageGrid.ColumnOf(target.Lon);
             byte echoCode = echo != null ? echo.GetCell(row, column) : (byte)0;
             byte gravityCode = gravity != null ? gravity.GetCell(row, column) : (byte)0;
+            byte pictureCode = pictures != null ? pictures.GetCell(row, column) : (byte)0;
             seen.TryGetValue(target, out int previous);
-            byte echoBefore = (byte)(previous & 0xFF), gravityBefore = (byte)((previous >> 8) & 0xFF);
-            bool echoNew = echoCode > echoBefore, gravityNew = gravityCode > gravityBefore;
-            if (!echoNew && !gravityNew)
+            byte echoBefore = (byte)(previous & 0xFF), gravityBefore = (byte)((previous >> 8) & 0xFF), pictureBefore = (byte)((previous >> 16) & 0xFF);
+            bool echoNew = echoCode > echoBefore, gravityNew = gravityCode > gravityBefore, pictureNew = pictureCode > pictureBefore;
+            if (!echoNew && !gravityNew && !pictureNew)
             {
                 return false;
             }
 
-            seen[target] = Math.Max(echoCode, echoBefore) | (Math.Max(gravityCode, gravityBefore) << 8);
+            seen[target] = Math.Max(echoCode, echoBefore) | (Math.Max(gravityCode, gravityBefore) << 8) | (Math.Max(pictureCode, pictureBefore) << 16);
             if (echoNew)
             {
                 IReadOnlyList<LayerSpan> spans = spansOf?.Invoke(target) ?? NoSpans;
@@ -103,6 +113,12 @@ namespace Subterra.Core.Radar
             {
                 Add(results, target, InstrumentKind.Gravimeter,
                     DetectionModel.Evaluate(Plomada, ScanGeometry.Orbital(UsableAltitude(Plomada, gravityCode)), target, NoSpans));
+            }
+
+            if (pictureNew)
+            {
+                Add(results, target, InstrumentKind.Imager,
+                    DetectionModel.Evaluate(Imager, ScanGeometry.Orbital(UsableAltitude(Imager, pictureCode)), target, NoSpans));
             }
 
             return true;

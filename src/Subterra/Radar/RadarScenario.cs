@@ -91,8 +91,9 @@ namespace Subterra
             {
                 foreach (KeyValuePair<string, CoverageGrid> pair in grids)
                 {
-                    // Grids that were only asked for (readers create them) hold nothing worth saving.
-                    if (!Array.Exists(pair.Value.ToBytes(), b => b != 0))
+                    // Grids that were only asked for (readers create them) hold nothing worth saving; the orbital pictures'
+                    // grid is SCANsat's coverage, which SCANsat saves and the bridge folds in again in every scene.
+                    if (pair.Key.EndsWith("|" + InstrumentKind.Imager, StringComparison.Ordinal) || !Array.Exists(pair.Value.ToBytes(), b => b != 0))
                     {
                         continue;
                     }

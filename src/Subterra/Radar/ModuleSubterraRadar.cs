@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using KSP.Localization;
+using Subterra.Core.Environment;
 using Subterra.Core.Geo;
 using Subterra.Core.Numerics;
 using Subterra.Core.Radar;
@@ -101,6 +103,16 @@ namespace Subterra
         [KSPField(guiActive = true, guiName = "#Subterra_Radar_Status")]
         public string uiStatus = "";
 
+        /// <summary>The ground radar's last reading of the layers under it (how many, how deep); the window lists them.</summary>
+        [KSPField(guiActive = false, guiName = "#Subterra_Radar_Layers")]
+        public string uiLayers = "";
+
+        private List<SeenLayer> lastLayers;
+        private string lastLayersBody;
+        private bool layersWindow;
+        // Placed on first show (Unity's Screen may not be read while the module is constructed).
+        private Rect layersRect = new Rect(-1, 140, 520, 120);
+
         private ScanBlock block = ScanBlock.None;
 
         // Ground radar: the next game time (UT) a sample is due.
@@ -148,6 +160,13 @@ namespace Subterra
             }
 
             highBand = !highBand;
+        }
+
+        /// <summary>Opens or closes the list of the layers the ground radar read, with their ages.</summary>
+        [KSPEvent(guiActive = true, guiName = "#Subterra_Radar_ShowLayers")]
+        public void ShowLayers()
+        {
+            layersWindow = !layersWindow;
         }
 
         [KSPEvent(guiActive = true, guiName = "#Subterra_Radar_PinWireframe")]
@@ -297,6 +316,7 @@ namespace Subterra
                 }
 
                 var seen = GroundScan.Sample(runtime, instrument, origin, axis, lat, lon);
+                ReadLayers(runtime, lat, lon, seen);
                 // Every sample keeps the 3D outline of the detected voids on screen for a minute.
                 Wireframe3D.Touch();
                 // The messages go out in a later frame: the sample and the first message in one frame cost more than the budget.
@@ -433,6 +453,67 @@ namespace Subterra
             Events[nameof(ToggleBand)].active = mode == ModeGroundRadar;
             Events[nameof(PinWireframe)].active = mode == ModeGroundRadar && !pinWireframe;
             Events[nameof(UnpinWireframe)].active = mode == ModeGroundRadar && pinWireframe;
+            Events[nameof(ShowLayers)].active = mode == ModeGroundRadar;
+            Fields[nameof(uiLayers)].guiActive = mode == ModeGroundRadar;
+        }
+
+        // The layers this sample read: the one underfoot and one under each boundary it detected (Lucas: the layers' age
+        // read by an instrument).
+        private void ReadLayers(BodyRuntime runtime, double lat, double lon, IReadOnlyList<(SubsurfaceTarget t, Detection d)> seen)
+        {
+            string biome = KspSampler.Biome(vessel.mainBody, lat, lon);
+            lastLayers = LayerReading.FromSample(runtime.Strata.Spans(biome), seen);
+            lastLayersBody = vessel.mainBody.bodyName;
+            double deepest = lastLayers.Count > 0 ? lastLayers[lastLayers.Count - 1].Top : 0;
+            uiLayers = Localizer.Format("#Subterra_Radar_LayersValue", lastLayers.Count, deepest.ToString("F0"));
+        }
+
+        private void OnGUI()
+        {
+            if (!layersWindow || mode != ModeGroundRadar || !HighLogic.LoadedSceneIsFlight || vessel != FlightGlobals.ActiveVessel)
+            {
+                return;
+            }
+
+            if (layersRect.x < 0)
+            {
+                layersRect.x = Math.Max(0, Screen.width - 560);
+            }
+
+            layersRect = GUILayout.Window(GetInstanceID(), layersRect, LayersWindow, Localizer.Format("#Subterra_Radar_LayersTitle"), GUILayout.Width(520));
+        }
+
+        private void LayersWindow(int id)
+        {
+            var wrap = new GUIStyle(GUI.skin.label) { wordWrap = true };
+            if (lastLayers == null || lastLayers.Count == 0)
+            {
+                GUILayout.Label(Localizer.Format("#Subterra_Radar_LayersNone"), wrap);
+            }
+            else
+            {
+                GUILayout.Label(Localizer.Format("#Subterra_Radar_LayersHint"), wrap);
+                foreach (SeenLayer seen in lastLayers)
+                {
+                    LayerAge age = GeologicTime.AgeOf(seen.Layer, lastLayersBody);
+                    string depth = seen.Bottom.HasValue
+                        ? Localizer.Format("#Subterra_Radar_LayersSpan", seen.Top.ToString("F0"), seen.Bottom.Value.ToString("F0"))
+                        : Localizer.Format("#Subterra_Radar_LayersBelow", seen.Top.ToString("F0"));
+                    string name = string.IsNullOrEmpty(seen.Layer.DisplayName) ? seen.Layer.Name : Localizer.Format(seen.Layer.DisplayName);
+                    (byte r, byte g, byte b) c = GeologicMap.UnitColour(age.Unit);
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label(LayerMap.Swatch(new Color32(c.r, c.g, c.b, 255)), GUILayout.Width(16), GUILayout.Height(16));
+                    GUILayout.Label(Localizer.Format("#Subterra_Radar_LayersRow", depth, name, GeologyText.Unit(age.Unit), GeologyText.Span(age)), wrap);
+                    GUILayout.EndHorizontal();
+                }
+            }
+
+            if (GUILayout.Button(Localizer.Format("#Subterra_Radar_LayersClose")))
+            {
+                layersWindow = false;
+            }
+
+            GUI.DragWindow();
         }
     }
 }

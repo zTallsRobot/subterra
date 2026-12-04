@@ -73,6 +73,7 @@ namespace Subterra
             OrbitLinePatch.Register();
             SciencePatches.Register();
             ResourcePatch.Register();
+            RockAgeAbundance.MarkMainThread();
             ScattererPatch.Register();
             SetPositionPatch.Register();
             InteriorGravityPatch.Register();

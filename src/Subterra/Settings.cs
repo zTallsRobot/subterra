@@ -94,6 +94,12 @@ namespace Subterra
         /// <summary>With SCANsat: the radar's scanned ground counts as SCANsat coverage (ScansatBridge).</summary>
         public bool ScansatCoverage = true;
 
+        /// <summary>
+        /// The other way: SCANsat's cameras and synthetic-aperture radar find caves' openings for Subterra (their pictures),
+        /// and its multispectral and resource scans count as surveyed ground on Subterra's geologic map.
+        /// </summary>
+        public bool ScansatPictures = true;
+
         /// <summary>The Subterra Guide's toolbar button (false: no button).</summary>
         public bool Guide = true;
 
@@ -141,6 +147,7 @@ namespace Subterra
                 settings.RadarOverlay = ReadBool(n, "radarOverlay", settings.RadarOverlay);
                 settings.LayerMapFollow = ReadBool(n, "layerMapFollow", settings.LayerMapFollow);
                 settings.ScansatCoverage = ReadBool(n, "scansatCoverage", settings.ScansatCoverage);
+                settings.ScansatPictures = ReadBool(n, "scansatPictures", settings.ScansatPictures);
                 settings.Guide = ReadBool(n, "guide", settings.Guide);
                 foreach (string body in Split(n.GetValue("disabledBodies")))
                 {

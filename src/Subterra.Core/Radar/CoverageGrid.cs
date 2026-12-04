@@ -352,6 +352,35 @@ namespace Subterra.Core.Radar
             z = Math.Sin(phi);
         }
 
+        /// <summary>
+        /// Raises every cell of the block of rows <paramref name="row0"/>..+<paramref name="rows"/> and columns
+        /// <paramref name="column0"/>..+<paramref name="columns"/> (clipped to the grid) to <paramref name="code"/>; Version goes
+        /// up once if any cell improved. For coverage that comes in blocks (SCANsat's degrees, through the SCANsat bridge).
+        /// </summary>
+        public bool RaiseBlock(int row0, int column0, int rows, int columns, byte code)
+        {
+            if (code == 0)
+            {
+                return false;
+            }
+
+            bool improved = false;
+            for (int r = Math.Max(0, row0); r < Math.Min(Height, row0 + rows); r++)
+            {
+                for (int c = Math.Max(0, column0); c < Math.Min(Width, column0 + columns); c++)
+                {
+                    improved |= Raise(r, c, code);
+                }
+            }
+
+            if (improved)
+            {
+                _version = _version + 1;
+            }
+
+            return improved;
+        }
+
         private bool Raise(int row, int column, byte code)
         {
             int index = row * Width + column;

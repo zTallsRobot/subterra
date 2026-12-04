@@ -65,17 +65,20 @@ namespace Subterra.Core.Radar
 
         public int CellCount => rowMin.Length;
 
-        /// <summary>The sum of the coverage bytes of both grids (either may be null) over the cell's box.</summary>
-        public long Signature(int cell, CoverageGrid a, CoverageGrid b)
+        /// <summary>The sum of the coverage bytes of the grids (any may be null) over the cell's box.</summary>
+        public long Signature(int cell, CoverageGrid a, CoverageGrid b, CoverageGrid c = null)
         {
-            return Sum(cell, a) + Sum(cell, b);
+            return Sum(cell, a) + Sum(cell, b) + Sum(cell, c);
         }
 
         /// <summary>
         /// The cells whose signature is not the one in <paramref name="last"/> (indexed by cell index, length
         /// <see cref="CellCount"/>), in index order; <paramref name="last"/> is updated to the new signatures.
         /// </summary>
-        public List<int> Changed(CoverageGrid a, CoverageGrid b, long[] last)
+        public List<int> Changed(CoverageGrid a, CoverageGrid b, long[] last) => Changed(a, b, null, last);
+
+        /// <summary>The same with a third grid (the orbital pictures), which may be null.</summary>
+        public List<int> Changed(CoverageGrid a, CoverageGrid b, CoverageGrid c, long[] last)
         {
             if (last == null || last.Length != CellCount)
             {
@@ -85,7 +88,7 @@ namespace Subterra.Core.Radar
             var changed = new List<int>();
             for (int i = 0; i < last.Length; i++)
             {
-                long s = Signature(i, a, b);
+                long s = Signature(i, a, b, c);
                 if (s != last[i])
                 {
                     last[i] = s;

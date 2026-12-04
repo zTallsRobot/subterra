@@ -50,7 +50,9 @@ namespace Subterra
                 }
 
                 pending.RemoveAt(i);
-                string text = Localizer.Format("#Subterra_Radar_NewHints", InstrumentName(p.Kind), p.Count, BodyName(p.Body));
+                // SCANsat's pictures find openings in the ground (a hint or a sure find alike): said so.
+                string key = p.Kind == InstrumentKind.Imager ? "#Subterra_Radar_NewOpenings" : "#Subterra_Radar_NewHints";
+                string text = Localizer.Format(key, InstrumentName(p.Kind), p.Count, BodyName(p.Body));
                 // A fixed English part for the logs and the in-game tests (the test copy may run in any language).
                 Log.Info($"Radar: {p.Count} new hints on {p.Body} by {p.Kind}: \"{text}\"");
                 ScreenMessages.PostScreenMessage(text, 6f, ScreenMessageStyle.UPPER_CENTER);
@@ -67,6 +69,8 @@ namespace Subterra
                     return Localizer.Format("#Subterra_Radar_Name_Zahori");
                 case InstrumentKind.Seismic:
                     return Localizer.Format("#Subterra_Radar_Name_Seismic");
+                case InstrumentKind.Imager:
+                    return Localizer.Format("#Subterra_Radar_Name_Pictures");
                 default:
                     return Localizer.Format("#Subterra_Radar_Name_Eco");
             }

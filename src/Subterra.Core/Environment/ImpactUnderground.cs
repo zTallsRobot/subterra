@@ -33,6 +33,12 @@ namespace Subterra.Core.Environment
 
         /// <summary>The impactor's resources, share of its mass in % (AsteroidalDetail's draw for it), or null.</summary>
         public Dictionary<string, double> Composition;
+
+        /// <summary>
+        /// How long ago it struck (Myr). AsteroidalDetail's craters are made during the game, so 0 by default: the breccia
+        /// they leave is the youngest rock of its world (Lucas: the rock under an AD crater should carry that crater's age).
+        /// </summary>
+        public double AgeMyr;
     }
 
     /// <summary>
@@ -170,6 +176,10 @@ namespace Subterra.Core.Environment
             bool icy = host.Density < 1.6 || RockTextures.KindFor(host.Name, host.Texture) == RockKind.Ice;
             string name = icy ? "IcyImpactBreccia" : impact.Complex ? "ImpactMeltBreccia" : "ImpactBreccia";
             LayerSpec rock = Copy(Templates[name]);
+            // Crushed (and on a complex crater melted) by this impact: formed when it struck.
+            double age = Math.Max(0, impact.AgeMyr);
+            rock.AgeOldMyr = age;
+            rock.AgeYoungMyr = age;
             float dark = impact.Complex && !icy ? 0.65f : 0.8f;
             float[] t = host.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
             rock.Tint = new[] { t[0] * dark, t[1] * dark, t[2] * dark };
