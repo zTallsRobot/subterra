@@ -513,14 +513,26 @@ shell() { # top lid iceBottom floorBottom
   layer IronCore 6000 34500 0.95 7.2 1 "0.62,0.42,0.22" "*" "Ore:0.04;MetallicOre:0.03"
   foot; } | write MPE Zore
 
-{ head_pack MPE Ervo EV2 81 "a cold world of glaciers and frozen oxygen lakes over an icy crust and rock"
+# Ervo, like Eris (Lucas, 2026-12-04: oceans on Mracksis and Ervo after JWST's observations). JWST found the deuterium in
+# Eris's and Makemake's methane too low for primordial ice: methane made in a warm interior, by hot water on rock or by
+# cooking organics in a hot core (Grundy et al. 2024). So Ervo keeps an ocean deep under a thick shell, over hydrated rock
+# warmed by its core, with vents on its floor; its oxygen (MPE: why so much is debated) is ocean water split by
+# radiation and leaking up through conduits under its lakes. [Claude, revisar]
+{ head_pack MPE Ervo EV2 81 "a cold world like Eris: oxygen ice lakes and glaciers over a thick ice shell; deep below an ocean warmed by a hot rocky core, where the methane JWST saw was made, its oxygen leaking up through conduits"
   layer OxygenIce 0 200 0.1 1.4 0.3 "0.72,0.78,0.86" "OxygenLakes"
   layer WaterIce 0 2000 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, RoughGlacierField, SmoothGlacierField, MinorGlacierField, Poles" "Water:0.05"
+  layer MethaneIce 0 300 0.2 0.5 0.5 "0.80,0.78,0.76" "HighlandFlats, Mountains" "LqdMethane:0.02"
   regolith 15
-  layer IcyCrust 15 60000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
-  layer RockyMantle 60000 160000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IcyCrust 15 30000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
+  layer ConvectiveIce 30000 60000 0.4 0.95 1.5 "0.60,0.66,0.72" "*" "Water:0.04"
+  layer Serpentinite 60000 75000 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
+  layer RockyMantle 75000 160000 0.85 3.0 3 "0.46,0.36,0.26"
   layer IronCore 160000 192000 0.95 5.0 1.5 "0.62,0.42,0.22"
-  foot; } | write MPE Ervo
+  printf '\t}\n'
+  field ErvoConduits conduit "OxygenLakes, CoastalBasins, ImpactBasin" 1 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 151
+  ices
+  ocean 40000 48000 14000 1050 268 "0.04, 0.10, 0.16" '\t\tventChance = 0.15\n\t\ttowerChance = 0.1\n\t\ttowerLength = 150\n'
+  printf '}\n'; } | write MPE Ervo
 
 { head_pack MPE Archae AR 81 "Ervo's moon: a fractured icy crust cut by a great canyon, rock and ice mixed below, a rocky core"
   layer WaterIce 0 500 0.45 0.95 0.5 "0.64,0.68,0.72" "LoneGlacier"
@@ -531,23 +543,45 @@ shell() { # top lid iceBottom floorBottom
   layer RockyCore 35000 55000 0.6 2.4 1 "0.44,0.42,0.40"
   foot; } | write MPE Archae
 
-{ head_pack MPE Havous HV 102 "glaciers and ice fields over an icy crust, a rocky mantle and an iron core"
+# Havous, like Haumea (Lucas, 2026-12-04: could Havous hold an ocean under its surface?): squashed by its fast spin, mostly
+# rock under a thin shell of crystalline ice (crystalline, not the amorphous ice of old surfaces: something renews it).
+# A thin, cold ocean of ammonia water between the shell and the rock; under its blue patch (Mare Transformatio, biome
+# Scar) ocean water that came up a crack froze over a lake that is still liquid. [Claude, revisar]
+{ head_pack MPE Havous HV 102 "a fast-spinning, flattened world like Haumea: crystalline ice over a thin shell, a cold ammonia-water ocean, hydrated rock, a big rocky mantle and an iron core; under its blue patch new ice over a lake"
+  layer FreshBlueIce 0 3000 0.4 0.95 0.5 "0.56,0.72,0.86" "Scar" "Water:0.05"
   layer WaterIce 0 1500 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, Poles" "Water:0.05"
+  layer CrystallineIce 15 3000 0.5 0.95 0.5 "0.80,0.83,0.86" "Highlands, Mountains, MontesTimor" "Water:0.04;Ammonia:0.01"
   regolith 15
-  layer IcyCrust 15 40000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
-  layer RockyMantle 40000 100000 0.85 3.0 3 "0.46,0.36,0.26"
+  layer IceShell 15 6000 0.5 0.95 0.3 "0.70,0.74,0.78" "*" "Water:0.04;Ammonia:0.005"
+  layer ConvectiveIce 6000 20000 0.4 0.95 1.5 "0.60,0.66,0.72" "*" "Water:0.04"
+  layer Serpentinite 20000 30000 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
+  layer RockyMantle 30000 100000 0.85 3.0 3 "0.46,0.36,0.26"
   layer IronCore 100000 116666 0.95 5.0 1.5 "0.62,0.42,0.22"
-  foot; } | write MPE Havous
+  printf '\t}\n'
+  bsite HavousBlueLake "Scar" 1
+  bnode 116666 0 0 0 0 2500 1200 150 lake 10 "" "0.20,0.45,0.70"
+  printf '\t}\n'
+  field HavousCracks fissure "Scar, VallesParvus, Slopes" 2 "8, 40" "600, 3000" "15, 100" "1200, 3000" 0.5 0.25 0.5 150
+  ices
+  ocean 9000 12000 7000 1040 255 "0.05, 0.13, 0.22" '\t\ttowerChance = 0.15\n\t\ttowerLength = 120\n'
+  printf '}\n'; } | write MPE Havous
 
-{ head_pack MPE Mracksis MR 99 "red with tholins: tholin plains and ice fields on a fractured crust, dirty ice, rock and ice, a rocky core"
+# Mracksis, like Makemake: JWST's methane (low deuterium, and in 2025 methane gas over its surface) points to a warm
+# interior. A thin, cold, salty ocean deep under dirty ice, over hydrated rock. [Claude, revisar]
+{ head_pack MPE Mracksis MR 99 "red with tholins, like Makemake: tholin plains and methane ice on a fractured crust; deep under dirty ice a thin cold ocean, hydrated rock, a rocky core"
   layer TholinSediments 0 200 0.2 1.2 1 "0.60,0.30,0.18" "TholinField, Maria, LesserMare"
   layer WaterIce 0 800 0.45 0.95 0.5 "0.70,0.62,0.60" "IceFields, Glaciers" "Water:0.05"
+  layer MethaneIce 0 150 0.2 0.5 0.5 "0.80,0.66,0.60" "Planitia" "LqdMethane:0.02"
   iceRegolith 20
   layer FracturedIce 20 5000 0.3 0.8 0.5 "0.66,0.58,0.56" "*" "Water:0.03"
-  layer DirtyIce 5000 42000 0.35 1.0 0.5 "0.62,0.52,0.48" "*" "Water:0.03"
-  layer IceRockMix 42000 52000 0.5 1.6 0.5 "0.52,0.46,0.42"
-  layer RockyCore 52000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
-  foot; } | write MPE Mracksis
+  layer DirtyIce 5000 24000 0.35 1.0 0.5 "0.62,0.52,0.48" "*" "Water:0.03"
+  layer ConvectiveIce 24000 38000 0.4 0.95 1.5 "0.60,0.62,0.66" "*" "Water:0.04"
+  layer Serpentinite 38000 48000 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
+  layer RockyCore 48000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
+  printf '\t}\n'
+  ices
+  ocean 27000 30000 6000 1060 260 "0.06, 0.10, 0.14" '\t\tventChance = 0.1\n'
+  printf '}\n'; } | write MPE Mracksis
 
 { head_pack MPE Soden SD 30 "far and frozen, like Sedna: a red tholin skin on volatile-rich primordial ices, water ice and a rocky core"
   layer TholinSediments 0 5 0.2 1.2 0.3 "0.62,0.34,0.22"
@@ -580,8 +614,56 @@ shell() { # top lid iceBottom floorBottom
   inclusion EdasMetalClast2 40 150 900 140 0.3 0.85 5.5 "0.62,0.58,0.50" "Ore:0.06;MetallicOre:0.05"
   printf '}\n'; } | write MPE Edas
 
-for small in "Geito GT 86 Rubble" "Kal KL 102 Rubble" "KiKi KK 102 Rubble" "LintMikey LM 148 Rubble" \
-             "Flake FL 99 DirtyIce" "Lon LN 30 DirtyIce"; do
+# The small irregular moons past Neidon, like Pluto's Nix and Hydra (Lucas: irregular layers with tholins and other strange
+# things, as New Horizons saw on Nix): crystalline water ice with ammonia hydrates, a red stain round a crater, and inside
+# what a shard of a collision or a captured comet keeps: primordial ice full of gas, pockets of carbon monoxide ice, lumps
+# of organics, veins of ammonia. Their layers follow their shapes in the layer map. [Claude, revisar]
+{ head_pack MPE Kal KL 102 "a lumpy shard of Havous's icy mantle, like Nix: ring frost on its peaks, a red stain over its lowlands, crystalline ice with ammonia, odd pockets inside"
+  layer RingDust 0 20 0.15 0.6 0 "0.86,0.86,0.88" "Peaks" "Water:0.02"
+  layer TholinStain 0 25 0.2 1.1 0 "0.66,0.42,0.32" "Lowlands"
+  layer CrystallineIce 0 700 0.5 0.95 0 "0.82,0.85,0.88" "*" "Water:0.04;Ammonia:0.01"
+  layer HavousFamilyIce 700 2200 0.45 0.9 0 "0.72,0.76,0.80" "*" "Water:0.04"
+  layer IceRockMix 2200 3000 0.5 1.4 0 "0.52,0.50,0.48"
+  printf '\t}\n'
+  inclusion OrganicNodule 20 40 900 260 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
+  inclusion CarbonMonoxideIce -35 -120 1400 300 0.5 0.1 1.0 "0.78,0.80,0.84"
+  inclusion AmmoniaHydrateVein 5 160 500 200 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  printf '}\n'; } | write MPE Kal
+
+{ head_pack MPE KiKi KK 102 "a captured ex-comet of two lobes, like Arrokoth: a red tholin skin, primordial ice full of trapped gas, icy pebbles, a sintered neck where the lobes met"
+  layer TholinStain 0 15 0.2 1.1 0 "0.56,0.34,0.24"
+  layer SinteredNeckIce 15 2500 0.55 0.9 0 "0.66,0.62,0.58" "ContactPoint" "Water:0.03"
+  layer AmorphousIce 15 1500 0.25 0.6 0 "0.60,0.56,0.54" "*" "Water:0.03;LqdMethane:0.01" "LqdMethane:0.15"
+  layer PebbleRubble 1500 5320 0.3 0.55 0 "0.54,0.52,0.50" "*" "Water:0.02"
+  printf '\t}\n'
+  inclusion CarbonMonoxideIce 10 80 1200 350 0.5 0.1 1.0 "0.78,0.80,0.84"
+  inclusion OrganicNodule -20 -60 2600 400 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
+  printf '}\n'; } | write MPE KiKi
+
+{ head_pack MPE Flake FL 99 "a tiny moon bright as new snow, like Hydra: a powder of fresh frost, crystalline ice with ammonia, red tholin grains from Mracksis in its cracks, icy rubble inside"
+  layer TholinStain 0 300 0.2 1.1 0 "0.62,0.36,0.24" "Cracks"
+  layer PowderFrost 0 40 0.05 0.3 0 "0.93,0.95,0.97" "Ice, Poles"
+  layer CrystallineIce 0 900 0.5 0.95 0 "0.84,0.86,0.90" "*" "Water:0.04;Ammonia:0.01"
+  layer IcyRubble 900 2000 0.3 0.8 0 "0.66,0.66,0.68" "*" "Water:0.03"
+  printf '\t}\n'
+  inclusion AmmoniaHydrateVein 0 0 600 250 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  printf '}\n'; } | write MPE Flake
+
+{ head_pack MPE Lon LN 30 "Soden's lonely moon, like Nix: red tholins over primordial ice, a red halo round its craters, crystalline ice in its fields, strange pockets inside, a rocky heart"
+  layer TholinSediments 0 30 0.2 1.2 0.3 "0.62,0.32,0.20" "Mounds, Cracks"
+  layer TholinStain 0 120 0.2 1.1 0.3 "0.70,0.44,0.32" "Craters"
+  layer CrystallineIce 0 600 0.5 0.95 0.2 "0.80,0.80,0.84" "IceFields" "Water:0.04;Ammonia:0.01"
+  iceRegolith 20
+  layer AmorphousIce 20 2500 0.25 0.6 0.2 "0.62,0.56,0.54" "*" "Water:0.03;LqdMethane:0.01" "LqdMethane:0.1"
+  layer DirtyIce 2500 4200 0.35 1.0 0.3 "0.56,0.52,0.50" "*" "Water:0.03"
+  layer RockyCore 4200 5000 0.6 1.8 0.3 "0.44,0.42,0.40"
+  printf '\t}\n'
+  inclusion CarbonMonoxideIce 30 -100 1500 400 0.5 0.1 1.0 "0.78,0.80,0.84"
+  inclusion OrganicNodule -40 70 2200 350 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
+  inclusion AmmoniaHydrateVein 10 10 800 300 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  printf '}\n'; } | write MPE Lon
+
+for small in "Geito GT 86 Rubble" "LintMikey LM 148 Rubble"; do
   read -r body prefix temp rock <<<"$small"
   { head_pack MPE "$body" "$prefix" "$temp" "a body too small for layers: $( [ "$rock" = Rubble ] && echo "a rubble pile" || echo "a lump of dirty ice")"
     if [ "$rock" = Rubble ]; then layer Rubble 0 30000 0.3 1.2 0 "0.56,0.54,0.52"; else layer DirtyIce 0 30000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"; fi
