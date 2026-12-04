@@ -95,6 +95,23 @@ namespace Subterra.Core.Tests
         }
 
         [Fact]
+        public void EveryGuideTopicHasATitleAndAText()
+        {
+            // The guide lives in the KSP assembly: its topics are read from its source.
+            string source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "Subterra", "UI", "SubterraGuide.cs"));
+            Match list = Regex.Match(source, @"Topics =\s*\{([^}]*)\}");
+            Assert.True(list.Success, "the guide's topic list");
+            var topics = Regex.Matches(list.Groups[1].Value, "\"(\\w+)\"").Cast<Match>().Select(m => m.Groups[1].Value).ToList();
+            Assert.True(topics.Count >= 10, topics.Count + " topics");
+            HashSet<string> en = Keys("en-us");
+            foreach (string topic in topics)
+            {
+                Assert.Contains("#Subterra_Help_" + topic + "_title", en);
+                Assert.Contains("#Subterra_Help_" + topic + "_text", en);
+            }
+        }
+
+        [Fact]
         public void EveryGeologicSpanAndUnitHasAName()
         {
             HashSet<string> en = Keys("en-us");

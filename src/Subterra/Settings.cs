@@ -93,6 +93,10 @@ namespace Subterra
 
         /// <summary>With SCANsat: the radar's scanned ground counts as SCANsat coverage (ScansatBridge).</summary>
         public bool ScansatCoverage = true;
+
+        /// <summary>The Subterra Guide's toolbar button (false: no button).</summary>
+        public bool Guide = true;
+
         public HashSet<string> DisabledBodies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> DisabledPatches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -137,6 +141,7 @@ namespace Subterra
                 settings.RadarOverlay = ReadBool(n, "radarOverlay", settings.RadarOverlay);
                 settings.LayerMapFollow = ReadBool(n, "layerMapFollow", settings.LayerMapFollow);
                 settings.ScansatCoverage = ReadBool(n, "scansatCoverage", settings.ScansatCoverage);
+                settings.Guide = ReadBool(n, "guide", settings.Guide);
                 foreach (string body in Split(n.GetValue("disabledBodies")))
                 {
                     settings.DisabledBodies.Add(body);
