@@ -342,6 +342,16 @@ namespace Subterra
                 albedo = lowAlbedo;
             }
 
+            // A stand-in texture (a few pixels: texture-array terrains such as Retooled's Kerbin keep their real ones in the
+            // arrays) would leave the walls flat, without texture (Lucas: laser tunnels near the surface): Subterra's own rock.
+            if (albedo.width < MinTerrainTexture || albedo.height < MinTerrainTexture)
+            {
+                LogTerrainTexture(body, terrain, albedoProperty, albedo, false);
+                return null;
+            }
+
+            LogTerrainTexture(body, terrain, albedoProperty, albedo, true);
+
             var material = new Material(Shader.Find("KSP/Bumped Specular"));
             material.SetTexture("_MainTex", albedo);
             if (terrain.HasProperty(normalProperty) && terrain.GetTexture(normalProperty) is Texture normal)
@@ -364,6 +374,23 @@ namespace Subterra
             material.SetFloat("_Shininess", 0.06f);
             material.enableInstancing = true;
             return material;
+        }
+
+        /// <summary>Smallest terrain texture (px) taken for cave walls; smaller ones are stand-ins.</summary>
+        private const int MinTerrainTexture = 64;
+
+        private static readonly System.Collections.Generic.HashSet<string> LoggedTerrain = new System.Collections.Generic.HashSet<string>();
+
+        // Once per body and property: which terrain texture the cave walls near the surface wear (or why not).
+        private static void LogTerrainTexture(CelestialBody body, Material terrain, string property, Texture albedo, bool used)
+        {
+            if (!LoggedTerrain.Add((body?.bodyName ?? "") + "/" + property))
+            {
+                return;
+            }
+
+            Log.Info($"Cave walls near the surface of {body?.bodyName}: {(used ? "use" : "skip (stand-in)")} the terrain's {property} '{albedo.name}' "
+                + $"{albedo.width}x{albedo.height} from {terrain.name} ({terrain.shader?.name})");
         }
 
         /// <summary>Still cave water: dark and see-through (the floor shows under it near the edge), glossy where a lamp

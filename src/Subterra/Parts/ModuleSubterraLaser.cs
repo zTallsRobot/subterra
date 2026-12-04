@@ -13,8 +13,9 @@ namespace Subterra
     /// The SB-L ablation lasers, which replace the tunnel borer (Lucas: an instrument that vaporises the rock in whatever
     /// direction you want, aimed with a window that opens and closes; electricity, and a stronger version that uses
     /// xenon, as excimer lasers do). The beam carves a persistent tunnel (ExcavationService) from its face the way it is
-    /// aimed (heading and elevation from the vessel's nose), up to <see cref="reach"/> metres from the emitter; drive on
-    /// and keep firing to go further. Continuous beam; a smaller bore goes faster. [Claude, revisar]
+    /// aimed (heading and elevation from the vessel's nose): it cuts where the beam meets rock, up to <see cref="reach"/>
+    /// metres from the emitter. Aimed into the end of its tunnel it goes on with it, following the aim; aimed anywhere else it
+    /// starts a new tunnel there (one that meets another joins it). Drive on and keep firing to go further. Continuous beam; a smaller bore goes faster. [Claude, revisar]
     /// Saved crafts with the old SB-T borer keep their part (same name, same mount) and get this module.
     /// </summary>
     public sealed class ModuleSubterraLaser : PartModule
@@ -42,9 +43,17 @@ namespace Subterra
         [UI_FloatRange(minValue = 1f, maxValue = 5f, stepIncrement = 0.25f)]
         public float radius = 2.5f;
 
-        /// <summary>Aim: degrees right of the vessel's nose, and up (+) or down (−) from the horizontal.</summary>
-        [KSPField(isPersistant = true)] public float heading;
-        [KSPField(isPersistant = true)] public float elevation = -15f;
+        /// <summary>
+        /// Aim: degrees right of the vessel's nose, and up (+) or down (−) from the horizontal. In the part's menu too (and in
+        /// the editor), not only in the aim window (Lucas: the lasers could not be aimed).
+        /// </summary>
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#Subterra_Laser_Heading", guiUnits = "°", guiFormat = "F0")]
+        [UI_FloatRange(minValue = -180f, maxValue = 180f, stepIncrement = 1f)]
+        public float heading;
+
+        [KSPField(isPersistant = true, guiActive = true, guiActiveEditor = true, guiName = "#Subterra_Laser_Elevation", guiUnits = "°", guiFormat = "F0")]
+        [UI_FloatRange(minValue = -90f, maxValue = 90f, stepIncrement = 1f)]
+        public float elevation = -15f;
 
         [KSPField(isPersistant = true)] public bool firing;
         [KSPField(isPersistant = true)] public string excavationId = "";
@@ -173,6 +182,72 @@ namespace Subterra
 
         private Vector3d? beamEnd;
 
+        /// <summary>Where the aim meets rock now (world), for the preview line; null when nothing is in reach.</summary>
+        private Vector3d? aimHit;
+
+        /// <summary>Layers the beam stops on: the terrain and the cave walls (Subterra's colliders share the terrain's layer).</summary>
+        private const int RockMask = 1 << ChunkObject.Layer;
+
+        /// <summary>
+        /// Where the beam meets rock along the aim: the face of this laser's tunnel when the aim runs into it (its collider may
+        /// be rebuilding after the last cut), else the first terrain or cave wall a ray hits, within <see cref="reach"/>.
+        /// Returns false when nothing is in reach (the beam goes into the air or the open cave).
+        /// </summary>
+        private bool FindTarget(CelestialBody body, ExcavationSpec tunnel, Vector3d emitterWorld, Vector3d dirWorld, out Vec3d hit, out bool onFace, out bool onGround)
+        {
+            hit = default;
+            onFace = false;
+            onGround = false;
+            Vec3d emitter = Frames.ToBody(body, emitterWorld);
+            Vec3d dir = (Frames.ToBody(body, emitterWorld + dirWorld) - emitter).Normalized;
+            double faceAlong = double.MaxValue;
+            Vec3d face = default;
+            if (tunnel != null)
+            {
+                face = Axis(tunnel, tunnel.Points.Count - 1);
+                Vec3d to = face - emitter;
+                double along = Vec3d.Dot(to, dir);
+                double off = (to - dir * along).Length;
+                // Aimed into the tunnel's end (within its radius of the axis there), not behind the emitter.
+                if (along > -tunnel.Radius && along <= reach + tunnel.Radius && off <= tunnel.Radius)
+                {
+                    faceAlong = Math.Max(0, along);
+                }
+            }
+
+            double rayAlong = double.MaxValue;
+            bool rayGround = false;
+            if (Physics.Raycast(emitterWorld, dirWorld, out RaycastHit ray, reach, RockMask, QueryTriggerInteraction.Ignore))
+            {
+                rayAlong = ray.distance;
+                rayGround = ray.collider == null || ray.collider.gameObject.name != "SubterraCollider";
+            }
+
+            // The face wins unless the ray meets other rock clearly before it.
+            if (faceAlong < double.MaxValue && !(rayAlong < faceAlong - 2 * tunnel.Radius))
+            {
+                hit = face;
+                onFace = true;
+                return true;
+            }
+
+            if (rayAlong < double.MaxValue)
+            {
+                hit = emitter + dir * rayAlong;
+                onGround = rayGround;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>A tunnel's axis at point <paramref name="index"/> (an excavation stores its floor centre, a radius under the axis).</summary>
+        private static Vec3d Axis(ExcavationSpec tunnel, int index)
+        {
+            Vec3d floor = tunnel.ToBody(tunnel.Points[index]);
+            return floor + floor.Normalized * tunnel.Radius;
+        }
+
         private void Fire(double dt)
         {
             beamEnd = null;
@@ -195,30 +270,32 @@ namespace Subterra
             Vec3d dir = (Frames.ToBody(body, emitterWorld + dirWorld) - emitter).Normalized;
 
             ExcavationSpec tunnel = Tunnel;
-            if (tunnel != null && tunnel.Body != body.bodyName)
+            if (tunnel != null && (tunnel.Body != body.bodyName || tunnel.Shape != ExcavationShape.Tunnel || tunnel.Points.Count == 0))
             {
                 tunnel = null;
             }
 
-            // The tunnel's axis at its face (an excavation stores its floor centre, a radius under the axis).
-            Vec3d face = default;
-            if (tunnel != null)
+            // The beam cuts where it meets rock (Lucas: it could not be aimed, and it bored from the far end of the old tunnel
+            // whatever the aim). Into the end of this laser's tunnel it goes on with it; anywhere else it starts a new one.
+            if (!FindTarget(body, tunnel, emitterWorld, dirWorld, out Vec3d target, out bool onFace, out bool onGround))
             {
-                Vec3d floor = tunnel.ToBody(tunnel.Points[tunnel.Points.Count - 1]);
-                face = floor + floor.Normalized * tunnel.Radius;
-                if ((face - emitter).Length > reach)
-                {
-                    uiStatus = Localizer.Format("#Subterra_Laser_OutOfReach");
-                    return;
-                }
+                beamEnd = emitterWorld + dirWorld * reach;
+                uiStatus = Localizer.Format("#Subterra_Laser_NothingInReach");
+                return;
             }
 
-            Vec3d target = tunnel == null ? emitter + dir * (radius + StartMargin) : face;
+            if (!onFace)
+            {
+                tunnel = null;
+            }
+
             BodyFrame.ToLatLon(target.Normalized, out double lat, out double lon);
-            double depth = Math.Max(0, KspSampler.SurfaceRadius(body, lat, lon) - target.Length);
+            double ground = KspSampler.SurfaceRadius(body, lat, lon);
+            double depth = Math.Max(0, ground - target.Length);
             string biome = KspSampler.Biome(body, lat, lon);
             LayerSpec layer = runtime.Strata.LayerAt(depth, biome);
             double limit = DrillMath.VoidLimit(Settings.Current.VoidStrengthMPa * runtime.Spec.VoidStrengthScale, layer?.Density ?? 2.7, body.gravParameter / (body.Radius * body.Radius));
+            beamEnd = Frames.ToWorld(body, target);
             if (depth > limit && !ModuleSubterraCoreDrill.FreeBlasting)
             {
                 uiStatus = Localizer.Format("#Subterra_Borer_TooDeep", limit.ToString("F0"));
@@ -249,7 +326,6 @@ namespace Subterra
                 * (ReferenceRadius / r) * (ReferenceRadius / r) * Settings.Current.DigSpeed;
             uiRate = (float)rate;
             uiLayer = layer == null ? "-" : string.IsNullOrEmpty(layer.DisplayName) ? layer.Name : Localizer.Format(layer.DisplayName);
-            beamEnd = Frames.ToWorld(body, target);
             if (rate <= 0)
             {
                 uiStatus = Localizer.Format("#Subterra_Drill_TooHard");
@@ -264,30 +340,70 @@ namespace Subterra
             }
 
             progress -= Step;
+            Vec3d face;
             if (tunnel == null)
             {
-                // From the surface (not from a cave floor): the tunnel starts on the ground, its mouth cut in front.
+                // A new tunnel where the beam meets the rock. On open ground, aimed level or gently down, its floor starts at
+                // the ground (a ramp a rover can drive into); aimed steeply, or at a cave wall, its axis starts on the rock.
                 Vec3d start = target;
-                double ground = KspSampler.SurfaceRadius(body, lat, lon);
-                if (Math.Abs(ground - start.Length) < radius + 2)
+                bool gentle = Vec3d.Dot(dir, target.Normalized) > -0.5;
+                if (onGround && gentle)
                 {
-                    start = start.Normalized * (ground - 0.1 + radius);
+                    start = target.Normalized * (ground - 0.1 + radius);
                 }
 
                 tunnel = ExcavationService.Start(runtime, start - start.Normalized * radius, radius);
                 excavationId = tunnel.Id;
+                uiLength = 0;
                 face = start;
-                Log.Info($"Tunnel {tunnel.Id} started by {vessel.GetDisplayName()} (laser, radius {radius:F1} m)");
+                Log.Info($"Tunnel {tunnel.Id} started by {vessel.GetDisplayName()} (laser, radius {radius:F1} m, {(onGround ? "ground" : "cave wall")})");
+            }
+            else
+            {
+                face = target;
             }
 
+            // On from the face the way the beam points: the tunnel follows the aim.
             Vec3d next = face + dir * Step;
             ExcavationService.Dig(runtime, tunnel, next - next.Normalized * tunnel.Radius);
             uiLength += Step;
         }
 
+        // Twice a second while the aim window is open and the beam is off: where it would cut (the preview line).
+        private float nextPreview;
+
+        private void UpdatePreview()
+        {
+            if (!aimOpen || firing || !HighLogic.LoadedSceneIsFlight || vessel == null || !BodyRegistry.Instance.TryGet(vessel.mainBody, out BodyRuntime _))
+            {
+                aimHit = null;
+                return;
+            }
+
+            if (Time.realtimeSinceStartup < nextPreview)
+            {
+                return;
+            }
+
+            nextPreview = Time.realtimeSinceStartup + 0.2f;
+            ExcavationSpec tunnel = Tunnel;
+            if (tunnel != null && (tunnel.Body != vessel.mainBody.bodyName || tunnel.Shape != ExcavationShape.Tunnel || tunnel.Points.Count == 0))
+            {
+                tunnel = null;
+            }
+
+            Vector3d dirWorld = AimDirection();
+            Vector3d emitterWorld = part.transform.position;
+            aimHit = FindTarget(vessel.mainBody, tunnel, emitterWorld, dirWorld, out Vec3d hit, out _, out _)
+                ? Frames.ToWorld(vessel.mainBody, hit)
+                : emitterWorld + dirWorld * reach;
+        }
+
         private void LateUpdate()
         {
-            bool show = HighLogic.LoadedSceneIsFlight && vessel != null && firing && beamEnd.HasValue;
+            UpdatePreview();
+            bool preview = !firing && aimHit.HasValue;
+            bool show = HighLogic.LoadedSceneIsFlight && vessel != null && ((firing && beamEnd.HasValue) || preview);
             if (!show)
             {
                 if (beam != null)
@@ -321,9 +437,22 @@ namespace Subterra
                 glow.shadows = LightShadows.None;
             }
 
+            Vector3d end = preview ? aimHit.Value : beamEnd.Value;
             beam.SetPosition(0, part.transform.position);
-            beam.SetPosition(1, beamEnd.Value);
-            glow.transform.position = beamEnd.Value;
+            beam.SetPosition(1, end);
+            // The aim preview: a thin faint line, no glow.
+            beam.startWidth = preview ? 0.03f : 0.12f;
+            beam.endWidth = preview ? 0.03f : 0.06f;
+            Color c = new Color(beamColour.x, beamColour.y, beamColour.z, preview ? 0.35f : 1f);
+            beam.startColor = beam.endColor = c;
+            glow.transform.position = end;
+            if (preview)
+            {
+                beam.enabled = true;
+                glow.enabled = false;
+                return;
+            }
+
             // Down a hole it leaves the terrain out (it lit the ground over the hole through the rock: Lucas), the cave still lit.
             bool under = UndergroundPartLights.Underground(vessel.mainBody, beamEnd.Value);
             glow.cullingMask = under ? ~(1 << ChunkObject.Layer) : ~0;
@@ -370,6 +499,7 @@ namespace Subterra
                 UpdateEvents();
             }
 
+            GUILayout.Label(Localizer.Format("#Subterra_Laser_AimHint"));
             GUILayout.Label(uiStatus);
             if (GUILayout.Button(Localizer.Format("#Subterra_Laser_Close")))
             {
