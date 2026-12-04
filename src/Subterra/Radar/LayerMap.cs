@@ -845,6 +845,8 @@ namespace Subterra
             {
                 ShadeSolids();
             }
+
+            Blocks3D(start);
         }
 
         private float lastShade = -1;
@@ -946,6 +948,13 @@ namespace Subterra
             }
 
             ShadeSolids();
+            foreach (GameObject g in blockObjects)
+            {
+                if (g != null && int.TryParse(g.name.Substring("block".Length), out int i) && i < blocks.Count)
+                {
+                    ShadeBlock(g, blocks[i]);
+                }
+            }
         }
 
         private void ShadeSolids()
@@ -1260,6 +1269,11 @@ namespace Subterra
             var normal = new Vector3(-axisX.z, 0, axisX.x);
             foreach (Block block in blocks)
             {
+                if (PeeledAway(block))
+                {
+                    continue;
+                }
+
                 Core.Model.InclusionSpec inc = block.Spec;
                 double la = inc.Lat * Math.PI / 180, lo = inc.Lon * Math.PI / 180, cr = r - inc.Depth;
                 var c = new Vector3d(Math.Cos(la) * Math.Cos(lo), Math.Sin(la), Math.Cos(la) * Math.Sin(lo)) * cr;
@@ -1354,7 +1368,7 @@ namespace Subterra
             }
 
             keyRect.width = KeyWidth;
-            keyRect.height = KeyTop + (bands.Count + blocks.Count) * KeyRow + 4 + OptionRows * KeyRow + 44;
+            keyRect.height = KeyTop + (bands.Count + blocks.Count) * KeyRow + 4 + OptionRows * KeyRow + 58;
             keyRect = GUI.Window(GetInstanceID(), keyRect, Key, Localizer.Format("#Subterra_LayerMap_Title", shown.displayName.LocalizeRemoveGender()));
             geology?.OnGUI();
         }
@@ -1428,9 +1442,15 @@ namespace Subterra
                 Block k = blocks[i];
                 float y = KeyTop + (bands.Count + i) * KeyRow;
                 GUI.DrawTexture(new Rect(10, y + 3, 18, 14), Swatch(k.Colour), ScaleMode.StretchToFill);
-                GUI.Label(new Rect(34, y, keyRect.width - 42, KeyRow), Localizer.Format("#Subterra_LayerMap_Block", k.Name,
+                GUI.Label(new Rect(34, y, keyRect.width - 124, KeyRow), Localizer.Format("#Subterra_LayerMap_Block", k.Name,
                     Km(k.Spec.Depth), Km(2 * k.Spec.Radius), k.Spec.Lat.ToString("F0"), k.Spec.Lon.ToString("F0"))
                     + (hasGeology ? ", " + GeologyText.Short(Core.Environment.GeologicTime.AgeOf(k.Spec.Layer, shown.bodyName)) : ""));
+                bool solid3D = GUI.Toggle(new Rect(keyRect.width - 82, y, 78, KeyRow), k.Solid, Localizer.Format("#Subterra_LayerMap_Block3D"));
+                if (solid3D != k.Solid)
+                {
+                    k.Solid = solid3D;
+                    Recut();
+                }
             }
 
             // The options: the cut turning with the camera, solid spheres, the peeled layer whole.
@@ -1461,7 +1481,7 @@ namespace Subterra
                 Recut();
             }
 
-            GUI.Label(new Rect(10, oy + OptionRows * KeyRow + 2, keyRect.width - 20, 36), Localizer.Format("#Subterra_LayerMap_Hint"), hintStyle ?? (hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true }));
+            GUI.Label(new Rect(10, oy + OptionRows * KeyRow + 2, keyRect.width - 20, 50), Localizer.Format("#Subterra_LayerMap_Hint"), hintStyle ?? (hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true }));
             GUI.DragWindow();
         }
 
@@ -1472,9 +1492,120 @@ namespace Subterra
             public Core.Model.InclusionSpec Spec;
             public string Name;
             public Color Colour;
+
+            /// <summary>Drawn as a lumpy body in 3D (its box in the key).</summary>
+            public bool Solid = true;
+
+            /// <summary>Its centre in the root's frame (scaled units), for its light.</summary>
+            public Vector3 Centre;
         }
 
         private readonly List<Block> blocks = new List<Block>();
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // The blocks in 3D (Lucas: irregular layers visible in 3D; on Gilly, with its rubble hidden, its iron block showed only
+        // as a flat patch on the faces). Each block is a lumpy body of its own shape and colour at its place, lit by the sun;
+        // the part the slice takes away is cut off flush with the faces, where the faces show its section. Hidden inside the
+        // rock round it, it shows once that rock is hidden ("show" unticked), seen through, or peeled away; blocks above a
+        // peeled layer go with the rock over it. Its "3D" box in the key turns it off. [Claude, revisar]
+        // ---------------------------------------------------------------------------------------------------------------
+        private const int BlockLat = 24, BlockLon = 48;
+        private readonly List<GameObject> blockObjects = new List<GameObject>();
+
+        // A block lies above the peeled layer's top: it went with the rock over it.
+        private bool PeeledAway(Block k) => peel >= 0 && peel < bands.Count && k.Spec.Depth < bands[peel].Top;
+
+        private void Blocks3D(float start)
+        {
+            foreach (GameObject g in blockObjects)
+            {
+                DestroySphere(g);
+            }
+
+            blockObjects.Clear();
+            bool closed = wholePeel && peel >= 0;
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                Block k = blocks[i];
+                if (!k.Solid || PeeledAway(k))
+                {
+                    continue;
+                }
+
+                Mesh mesh = BlockMesh(k);
+                if (!closed)
+                {
+                    Mesh whole = mesh;
+                    mesh = Shell(whole, start);
+                    Destroy(whole);
+                }
+
+                GameObject go = SphereObject("block" + i, mesh, opaque: true);
+                ShadeBlock(go, k);
+                blockObjects.Add(go);
+            }
+        }
+
+        // The block's own lumpy surface round its centre, as the faces cut it (the same directions and radii as there).
+        private Mesh BlockMesh(Block k)
+        {
+            Core.Model.InclusionSpec inc = k.Spec;
+            float scale = (float)heightScale;
+            double la = inc.Lat * Math.PI / 180, lo = inc.Lon * Math.PI / 180, cr = shown.Radius - inc.Depth;
+            var c = new Vector3d(Math.Cos(la) * Math.Cos(lo), Math.Sin(la), Math.Cos(la) * Math.Sin(lo)) * cr;
+            k.Centre = new Vector3((float)(c.x * scale), (float)(c.y * scale), (float)(c.z * scale));
+            var vertices = new List<Vector3>((BlockLat + 1) * (BlockLon + 1));
+            var colours = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(BlockLat * BlockLon * 6);
+            for (int i = 0; i <= BlockLat; i++)
+            {
+                double lat = -Math.PI / 2 + Math.PI * i / BlockLat;
+                for (int j = 0; j <= BlockLon; j++)
+                {
+                    double lon = 2 * Math.PI * j / BlockLon;
+                    var dir = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Sin(lat), Math.Cos(lat) * Math.Sin(lon));
+                    double rs = inc.SurfaceRadius(new Core.Numerics.Vec3d(dir.x, dir.y, dir.z));
+                    Vector3d p = c + dir * rs;
+                    vertices.Add(new Vector3((float)(p.x * scale), (float)(p.y * scale), (float)(p.z * scale)));
+                    colours.Add(k.Colour);
+                }
+            }
+
+            int row = BlockLon + 1;
+            for (int i = 0; i < BlockLat; i++)
+            {
+                for (int j = 0; j < BlockLon; j++)
+                {
+                    int a = i * row + j, b = a + row;
+                    triangles.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+                }
+            }
+
+            var mesh = new Mesh { name = "SubterraLayerBlock", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colours);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // Lit by the sun as a lump of rock: each point by its way out from the block's centre.
+        private void ShadeBlock(GameObject go, Block k)
+        {
+            Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
+            Vector3 world = ToSun();
+            Vector3 toSun = world == Vector3.zero ? Vector3.zero : root.transform.InverseTransformDirection(world).normalized;
+            Vector3[] v = mesh.vertices;
+            var colours = new Color[v.Length];
+            Color c = k.Colour;
+            for (int i = 0; i < v.Length; i++)
+            {
+                float light = toSun == Vector3.zero ? 1f : 0.35f + 0.65f * Mathf.Max(0, Vector3.Dot((v[i] - k.Centre).normalized, toSun));
+                colours[i] = new Color(c.r * light, c.g * light, c.b * light, 1);
+            }
+
+            mesh.colors = colours;
+        }
 
         private static string Km(double m) => m >= 10000 ? Invariant($"{m / 1000:F0} km") : m >= 1000 ? Invariant($"{m / 1000:F1} km") : Invariant($"{m:F0} m");
 
@@ -1520,6 +1651,7 @@ namespace Subterra
             ShowOthers();
             FlaresOn();
             glassObjects.Clear();
+            blockObjects.Clear();
             radiusMap = null;
 
             // The planet's own mesh back.
