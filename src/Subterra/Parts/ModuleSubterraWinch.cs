@@ -41,6 +41,21 @@ namespace Subterra
 
         [KSPField(isPersistant = true)] public string anchorBody = "";
 
+        /// <summary>
+        /// Width (m) of the tripod's footprint, foot to foot across the hole (Lucas: the anchor adjustable to the hole's
+        /// diameter). Fitted to the hole when hooked; the slider moves the feet in or out after. [Claude, revisar]
+        /// </summary>
+        [KSPField(isPersistant = true, guiActive = false, guiName = "#Subterra_Winch_Tripod", guiFormat = "F1", guiUnits = " m")]
+        [UI_FloatRange(minValue = 2f, maxValue = 60f, stepIncrement = 0.5f, scene = UI_Scene.Flight)]
+        public float tripodWidth = 3f;
+
+        /// <summary>Diameter (m) of the hole the cable hangs in (0: hooked away from a hole), shown by the slider.</summary>
+        [KSPField(isPersistant = true, guiActive = false, guiName = "#Subterra_Winch_Hole", guiFormat = "F1", guiUnits = " m")]
+        public float holeDiameter;
+
+        /// <summary>Lowest the pulley may stand over the anchor's ground (m): over the craft as it was hooked.</summary>
+        [KSPField(isPersistant = true)] public double pulleyMin;
+
         [KSPField(guiActive = true, guiName = "#Subterra_Winch_Cable", guiFormat = "F0", guiUnits = " m")]
         public float uiCable;
 
@@ -139,11 +154,15 @@ namespace Subterra
             anchorSpread = holeRadius > 0
                 ? (float)(holeRadius + Math.Min(4.0, 0.6 * holeRadius) + 1.2)
                 : (float)Math.Max(1.6, HalfWidth(upWorld) + 1.0);
+            holeDiameter = (float)(2 * holeRadius);
+            tripodWidth = 2 * anchorSpread;
+            FitSlider();
 
             // The pulley over the craft (it hangs under it) and at least as high as the tripod is wide, so the legs stand
             // at a tripod's angle.
             double partHeight = Vector3d.Dot((Vector3d)part.transform.position - body.position, upWorld) - anchorGround;
-            anchorRadius = anchorGround + Math.Max(1.4 * anchorSpread, partHeight + 1.5);
+            pulleyMin = partHeight + 1.5;
+            anchorRadius = anchorGround + Math.Max(1.4 * anchorSpread, pulleyMin);
             feetKey = null;
             anchorBody = body.bodyName;
             hooked = true;
@@ -245,14 +264,61 @@ namespace Subterra
                 flight.maxValue = maxSpeed;
             }
 
+            if (hooked)
+            {
+                tripodWidth = 2 * anchorSpread;
+            }
+
+            FitSlider();
+            if (Fields[nameof(tripodWidth)].uiControlFlight is UI_FloatRange tripodRange)
+            {
+                tripodRange.onFieldChanged = TripodChanged;
+            }
+
             UpdateEvents();
         }
 
         public override string GetInfo() => Localizer.Format("#Subterra_Winch_Info", maxSpeed.ToString("F0"), powerUse.ToString("F1"),
             maxCable > 0 ? maxCable.ToString("F0") + " m" : "∞");
 
+        // The slider's range: from a narrow stance to well past the hole's rim.
+        private void FitSlider()
+        {
+            if (Fields[nameof(tripodWidth)].uiControlFlight is UI_FloatRange range)
+            {
+                range.minValue = 2f;
+                range.maxValue = Mathf.Ceil(Math.Max(20f, Math.Max(tripodWidth * 1.5f, holeDiameter * 2 + 10)));
+            }
+        }
+
+        // The tripod moved in or out: its feet sampled again, the pulley as high as the new stance needs (never down onto
+        // the craft: a pulley under it leaves the cable slack and drops it).
+        private void TripodChanged(BaseField field, object old)
+        {
+            if (!hooked)
+            {
+                return;
+            }
+
+            anchorSpread = Math.Max(1f, tripodWidth / 2);
+            double top = anchorGround + Math.Max(1.4 * anchorSpread, pulleyMin);
+            if (vessel != null && vessel.loaded && vessel.mainBody != null)
+            {
+                top = Math.Max(top, ((Vector3d)part.transform.position - vessel.mainBody.position).magnitude + 1.5);
+            }
+
+            anchorRadius = top;
+            feetKey = null;
+            if (holeDiameter > 0 && tripodWidth < holeDiameter + 1)
+            {
+                ScreenMessages.PostScreenMessage(Localizer.Format("#Subterra_Winch_TripodNarrow"), 3f);
+            }
+        }
+
         private void UpdateEvents()
         {
+            Fields[nameof(tripodWidth)].guiActive = hooked;
+            Fields[nameof(holeDiameter)].guiActive = hooked && holeDiameter > 0;
             Events[nameof(Hook)].active = !hooked;
             Events[nameof(Release)].active = hooked;
             Events[nameof(Lower)].active = motion != 1;
@@ -381,8 +447,8 @@ namespace Subterra
                 target -= offAxis / off * Math.Min(MaxAxisSpeed, off * AxisGain);
             }
 
-            // Proportional and integral (Lucas: the speed set was not the speed it went: the air's drag deep down, which the
-            // integral makes up for).
+            // Proportional and integral (the air's drag is cancelled on its own, CancelAero; the integral makes up for what is
+            // left: wings, the water, the walls).
             Vector3d error = target - vessel.srf_velocity;
             integral += error * (IntegralGain * dt);
             if (integral.magnitude > MaxAccel)
@@ -408,6 +474,44 @@ namespace Subterra
                 Vector3d weight = FlightGlobals.getGeeForceAtPosition(rb.worldCenterOfMass);
                 rb.AddForce(steer - weight, ForceMode.Acceleration);
                 rb.AddTorque(-rb.angularVelocity * (float)SpinDamping, ForceMode.Acceleration);
+            }
+
+            CancelAero();
+        }
+
+        // The air's drag and body lift on every part, cancelled (Lucas: the drag must not change the cable's speed). The speed
+        // control made up for drag with its integral, which saturates at MaxAccel: deep in a thick atmosphere, fast, the
+        // craft went slower than set. Now the cable runs at the speed set however thick the air is, and the control only
+        // steers. KSP applied these forces this physics frame (FlightIntegrator: drag along -dragVectorDir, body lift);
+        // physicsless parts' go to their parent's rigidbody, as KSP does. Wings' own lift is left to the axis control.
+        private void CancelAero()
+        {
+            ForceMode mode = PhysicsGlobals.DragUsesAcceleration ? ForceMode.Acceleration : ForceMode.Force;
+            foreach (Part p in vessel.parts)
+            {
+                Rigidbody rb = p.Rigidbody;
+                Part holder = p;
+                while (rb == null && holder.parent != null)
+                {
+                    holder = holder.parent;
+                    rb = holder.Rigidbody;
+                }
+
+                if (rb == null)
+                {
+                    continue;
+                }
+
+                Vector3 aero = -p.dragVectorDir * p.dragScalar;
+                if (!p.hasLiftModule && p.bodyLiftScalar != 0f && p.partTransform != null)
+                {
+                    aero += p.partTransform.TransformDirection(p.bodyLiftLocalVector);
+                }
+
+                if (aero.sqrMagnitude > 0f && !float.IsNaN(aero.x))
+                {
+                    rb.AddForce(-aero, mode);
+                }
             }
         }
 

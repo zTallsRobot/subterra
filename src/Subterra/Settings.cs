@@ -87,6 +87,9 @@ namespace Subterra
 
         /// <summary>Radar overlay (scanned ground, hints and detections) on the focused body in the map view and the Tracking Station, with its toolbar button.</summary>
         public bool RadarOverlay = true;
+
+        /// <summary>The layer map's cut turns smoothly with the camera (off: it stays where it is). The key's switch changes it in play.</summary>
+        public bool LayerMapFollow = true;
         public HashSet<string> DisabledBodies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> DisabledPatches = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -129,6 +132,7 @@ namespace Subterra
                 settings.MaxTunnelSegments = (int)Math.Max(0, Read(n, "maxTunnelSegments", settings.MaxTunnelSegments));
                 settings.VoidStrengthMPa = (float)Math.Max(1, Read(n, "voidStrengthMPa", settings.VoidStrengthMPa));
                 settings.RadarOverlay = ReadBool(n, "radarOverlay", settings.RadarOverlay);
+                settings.LayerMapFollow = ReadBool(n, "layerMapFollow", settings.LayerMapFollow);
                 foreach (string body in Split(n.GetValue("disabledBodies")))
                 {
                     settings.DisabledBodies.Add(body);

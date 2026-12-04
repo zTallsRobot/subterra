@@ -70,6 +70,14 @@ namespace Subterra
 
         private void FixedUpdate()
         {
+            // On rails (time warp, or out of physics range) the craft stays as it floated: its parts keep their water
+            // contact and the water's pressure, and it stays splashed. Clearing them here let KSP's checkSplashed undo the
+            // splash the moment it went on rails, and the warp fell back (Lucas: no warp in subglacial lakes or brine).
+            if (vessel != null && vessel.packed)
+            {
+                return;
+            }
+
             bool wasWet = wet.Count > 0;
             Submerged = 0;
             DeepestDepth = 0;

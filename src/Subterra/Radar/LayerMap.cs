@@ -23,9 +23,8 @@ namespace Subterra
         private static Texture2D buttonIcon;
         private ApplicationLauncherButton button;
         private CelestialBody shown;
-        private Material material;
         private readonly List<Band> bands = new List<Band>();
-        private Rect keyRect = new Rect(Screen.width - 380, 120, 340, 10);
+        private Rect keyRect = new Rect(Screen.width - 560, 120, 520, 10);
         private static readonly Dictionary<Color, Texture2D> Swatches = new Dictionary<Color, Texture2D>();
 
         private sealed class Band
@@ -65,10 +64,6 @@ namespace Subterra
             }
 
             Teardown();
-            if (material != null)
-            {
-                Destroy(material);
-            }
 
             if (emptyMesh != null)
             {
@@ -186,8 +181,23 @@ namespace Subterra
         }
         private float wedgeStart;
 
-        /// <summary>Degrees the camera may swing from the cut's middle before the cut turns to face it again.</summary>
-        private const float Refacing = 50f;
+        /// <summary>
+        /// Whether the cut turns with the camera (Lucas: the inside should turn smoothly, and be switched off). Off, it stays
+        /// where it is while the camera goes round. From Settings.cfg (layerMapFollow) the first time; then the key's switch.
+        /// </summary>
+        private static bool? follow;
+
+        private static bool Follow
+        {
+            get => follow ?? (bool)(follow = Settings.Current.LayerMapFollow);
+            set => follow = value;
+        }
+
+        /// <summary>Share of the way to the camera the cut turns per second (eased: it glides after the camera, never jumps).</summary>
+        private const float Ease = 6f;
+
+        /// <summary>Least turn (degrees) worth recutting for; the last fraction of a degree is done in one go.</summary>
+        private const float MinTurn = 0.25f;
 
         private void LateUpdate()
         {
@@ -208,11 +218,21 @@ namespace Subterra
 
             HideOthers();
 
-            // The cut turns to face the camera when it has swung round the planet.
-            float facing = CameraLongitude();
-            if (Mathf.Abs(Mathf.DeltaAngle(facing, wedgeStart + 45f)) > Refacing)
+            // The cut turns smoothly to face the camera as it goes round the planet (it used to stay put and jump a quarter
+            // turn once the camera was 50 degrees off); switched off, it stays put.
+            if (Follow)
             {
-                Cut(shown, facing - 45f);
+                float delta = Mathf.DeltaAngle(wedgeStart, CameraLongitude() - 45f);
+                if (Mathf.Abs(delta) > MinTurn * 0.5f)
+                {
+                    float turn = delta * Mathf.Clamp01(Time.unscaledDeltaTime * Ease);
+                    if (Mathf.Abs(turn) < MinTurn)
+                    {
+                        turn = Mathf.Sign(delta) * Mathf.Min(Mathf.Abs(delta), MinTurn);
+                    }
+
+                    Cut(shown, Mathf.Repeat(wedgeStart + turn + 180f, 360f) - 180f);
+                }
             }
 
             if (Time.time >= nextShade)
@@ -221,14 +241,58 @@ namespace Subterra
                 Shade();
             }
 
-            // Each face lit as rock in sunlight would be (darker turned away from the sun).
-            Vector3 toSun = (ScaledSpace.LocalToScaledSpace(FlightGlobals.Bodies[0].position) - root.transform.position).normalized;
+            // Each face lit as rock in sunlight would be (darker turned away from the sun). A star shines by itself: lit from
+            // its own centre the sun's direction was nothing, and the faces flickered (Lucas: the Sun flickered and broke).
+            Vector3 toSun = ToSun();
             for (int k = 0; k < faces.Length; k++)
             {
                 Vector3 normal = faces[k].transform.TransformDirection(FaceNormal(k)).normalized;
-                float light = 0.45f + 0.55f * Mathf.Max(0, Vector3.Dot(normal, toSun));
+                float light = toSun == Vector3.zero ? 1f : 0.45f + 0.55f * Mathf.Max(0, Vector3.Dot(normal, toSun));
                 faces[k].GetComponent<MeshRenderer>().sharedMaterial.color = new Color(light, light, light, 1);
             }
+        }
+
+        // The way to the sun from the shown body (world frame), or zero for a star.
+        private Vector3 ToSun()
+        {
+            if (IsStar(shown))
+            {
+                return Vector3.zero;
+            }
+
+            Vector3 d = ScaledSpace.LocalToScaledSpace(FlightGlobals.Bodies[0].position) - root.transform.position;
+            return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.zero;
+        }
+
+        private static bool IsStar(CelestialBody body) => body != null && (body.isStar || body == FlightGlobals.Bodies[0]);
+
+        // A star's lens flares (KSP's sun flare): shown through the open star, its glare flickered over the core as KSP
+        // tested whether the star hid it. Off while a star is cut open, back after.
+        private readonly List<Behaviour> flaresOff = new List<Behaviour>();
+
+        private void FlaresOff()
+        {
+            foreach (LensFlare flare in FindObjectsOfType<LensFlare>())
+            {
+                if (flare != null && flare.enabled)
+                {
+                    flare.enabled = false;
+                    flaresOff.Add(flare);
+                }
+            }
+        }
+
+        private void FlaresOn()
+        {
+            foreach (Behaviour flare in flaresOff)
+            {
+                if (flare != null)
+                {
+                    flare.enabled = true;
+                }
+            }
+
+            flaresOff.Clear();
         }
 
         // Whatever else is drawn round the planet (KSP's resource overlay, the atmosphere's halo, other mods' spheres) is hidden
@@ -354,6 +418,8 @@ namespace Subterra
             ocean = null;
             peel = -1;
             glass.Clear();
+            hiddenBands.Clear();
+            spheresDirty = true;
             foreach (LayerSpec layer in layerStrata.Column(null))
             {
                 float[] t = layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
@@ -389,6 +455,25 @@ namespace Subterra
                 bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), IsOcean = true, Top = top, Bottom = bottom, Temperature = layerOcean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
             }
 
+            // Shallowest first, in the key and the labels (Lucas: the ocean came last, after the core).
+            bands.Sort((a, b) => a.Top != b.Top ? a.Top.CompareTo(b.Top) : a.IsOcean.CompareTo(b.IsOcean));
+
+            // The one layer under the ocean whose top rises to meet the ocean's floor (it is shallower away from the equator).
+            // Only that one: every layer under the ocean used to be drawn from its floor down, all on top of each other (Lucas:
+            // rays of every colour on Minmus, Vall and Tylo; a huge fan when Eeloo's core was peeled).
+            underOcean = null;
+            if (layerOcean != null)
+            {
+                double floorDepth = body.Radius - layerOcean.FloorRadius(0);
+                foreach (Band b in bands)
+                {
+                    if (!b.IsOcean && b.Top >= floorDepth - 1 && (underOcean == null || b.Top < underOcean.Top))
+                    {
+                        underOcean = b;
+                    }
+                }
+            }
+
             // A child of the scaled body (1000 local units at body.Radius): drawn by the map camera, at the body's true scale.
             Transform parent = body.scaledBody.transform;
             root = new GameObject("SubterraLayerMap") { layer = parent.gameObject.layer };
@@ -401,38 +486,211 @@ namespace Subterra
             // The scaled mesh's own radius (not always 1000 units: on Jool's moons the cut was ten times the planet).
             localRadius = MeshRadius(planetMesh);
             heightScale = HeightScale(body, planetMesh, localRadius);
+            BuildRadiusMap(planetMesh);
+            if (IsStar(body))
+            {
+                FlaresOff();
+            }
+
             Cut(body, CameraLongitude() - 45f);
             Active = true;
-            Log.Info(Invariant($"Layer map: {bands.Count} bands of {body.bodyName}, cut open"));
+            Log.Info(Invariant($"Layer map: {bands.Count} bands of {body.bodyName}, cut open{(irregular ? " (irregular: layers follow its shape)" : "")}"));
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------
+        // The ground under the cut is read from the planet's scaled mesh itself, the one drawn (Lucas: the cut did not take
+        // the asteroid's shape; on Hale the faces stuck far out of the body): a radius per degree of latitude and longitude,
+        // found once by laying each triangle of the mesh over the grid. A body whose ground strays far from round (an asteroid,
+        // a small moon) is irregular: its layers keep its shape all the way in, a smaller copy of it at each depth, on the faces
+        // and on the spheres (Lucas: irregular layers in 3D). [Claude, revisar]
+        // ---------------------------------------------------------------------------------------------------------------
+        private const int MapLat = 180, MapLon = 360;
+        private float[] radiusMap;
+        private bool irregular;
+        private Band underOcean;
+
+        private void BuildRadiusMap(Mesh mesh)
+        {
+            radiusMap = new float[(MapLat + 1) * MapLon];
+            Vector3[] v = mesh.vertices;
+            int[] tris = mesh.triangles;
+            for (int t = 0; t + 2 < tris.Length; t += 3)
+            {
+                Vector3 a = v[tris[t]], b = v[tris[t + 1]], c = v[tris[t + 2]];
+                float la = LatOf(a), lb = LatOf(b), lc = LatOf(c);
+                float oa = LonOf(a), ob = LonOf(b), oc = LonOf(c);
+                // Across the antimeridian: its longitudes taken on one side.
+                if (Mathf.Max(oa, Mathf.Max(ob, oc)) - Mathf.Min(oa, Mathf.Min(ob, oc)) > 180f)
+                {
+                    if (oa < 0) oa += 360f;
+                    if (ob < 0) ob += 360f;
+                    if (oc < 0) oc += 360f;
+                }
+
+                int i0 = Mathf.FloorToInt(Mathf.Min(la, Mathf.Min(lb, lc))) + 90, i1 = Mathf.CeilToInt(Mathf.Max(la, Mathf.Max(lb, lc))) + 90;
+                int j0 = Mathf.FloorToInt(Mathf.Min(oa, Mathf.Min(ob, oc))), j1 = Mathf.CeilToInt(Mathf.Max(oa, Mathf.Max(ob, oc)));
+                // A triangle round a pole spans every longitude.
+                bool pole = j1 - j0 > 180;
+                if (pole)
+                {
+                    j0 = -180;
+                    j1 = 179;
+                    if (la + lb + lc > 0) i1 = MapLat; else i0 = 0;
+                }
+
+                for (int i = Math.Max(0, i0); i <= Math.Min(MapLat, i1); i++)
+                {
+                    for (int j = j0; j <= j1; j++)
+                    {
+                        Vector3 d = Direction(i - 90, j);
+                        float r = Hit(d, a, b, c);
+                        if (r > 0)
+                        {
+                            int k = i * MapLon + (((j + 180) % MapLon) + MapLon) % MapLon;
+                            radiusMap[k] = Mathf.Max(radiusMap[k], r);
+                        }
+                    }
+                }
+            }
+
+            // Holes (a ray between triangles): the mean radius.
+            float mean = localRadius, least = float.MaxValue, most = 0;
+            for (int k = 0; k < radiusMap.Length; k++)
+            {
+                if (radiusMap[k] <= 0)
+                {
+                    radiusMap[k] = mean;
+                }
+
+                least = Mathf.Min(least, radiusMap[k]);
+                most = Mathf.Max(most, radiusMap[k]);
+            }
+
+            irregular = most - least > 0.12f * mean;
+        }
+
+        private static float LatOf(Vector3 p) => Mathf.Asin(Mathf.Clamp(p.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+
+        private static float LonOf(Vector3 p) => Mathf.Atan2(p.z, p.x) * Mathf.Rad2Deg;
+
+        private static Vector3 Direction(double lat, double lon)
+        {
+            double la = lat * Math.PI / 180, lo = lon * Math.PI / 180;
+            return new Vector3((float)(Math.Cos(la) * Math.Cos(lo)), (float)Math.Sin(la), (float)(Math.Cos(la) * Math.Sin(lo)));
+        }
+
+        // Distance along a ray from the centre to where it meets a triangle, or 0 (Moller-Trumbore).
+        private static float Hit(Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, p);
+            if (Mathf.Abs(det) < 1e-9f)
+            {
+                return 0;
+            }
+
+            float inv = 1f / det;
+            Vector3 s = -a;
+            float u = Vector3.Dot(s, p) * inv;
+            if (u < -1e-4f || u > 1.0001f)
+            {
+                return 0;
+            }
+
+            Vector3 q = Vector3.Cross(s, e1);
+            float w = Vector3.Dot(d, q) * inv;
+            if (w < -1e-4f || u + w > 1.0001f)
+            {
+                return 0;
+            }
+
+            float t = Vector3.Dot(e2, q) * inv;
+            return t > 0 ? t : 0;
+        }
+
+        /// <summary>The ground's radius (m) in a direction, from the scaled mesh: bilinear in the one-degree map.</summary>
+        private double Ground(double lat, double lon)
+        {
+            if (radiusMap == null)
+            {
+                return shown.Radius;
+            }
+
+            double x = Math.Max(0, Math.Min(MapLat, lat + 90)), y = lon + 180;
+            int i0 = Math.Min(MapLat - 1, (int)Math.Floor(x));
+            int j0 = (int)Math.Floor(y);
+            double fx = x - i0, fy = y - j0;
+            j0 = ((j0 % MapLon) + MapLon) % MapLon;
+            int j1 = (j0 + 1) % MapLon;
+            double r00 = radiusMap[i0 * MapLon + j0], r01 = radiusMap[i0 * MapLon + j1];
+            double r10 = radiusMap[(i0 + 1) * MapLon + j0], r11 = radiusMap[(i0 + 1) * MapLon + j1];
+            double r = (r00 * (1 - fy) + r01 * fy) * (1 - fx) + (r10 * (1 - fy) + r11 * fy) * fx;
+            return r / heightScale;
+        }
+
+        // A depth's radius under ground of radius `ground`: the relief carried down and fading out a few km in (the core stays
+        // round, Lucas: the inner layers looked ragged); on an irregular body kept all the way, a smaller copy of its shape.
+        private double At(double depth, double ground)
+        {
+            double r = shown.Radius;
+            if (depth >= r - 1)
+            {
+                return 0;
+            }
+
+            double fadeDepth = irregular ? r : Math.Min(0.25 * r, 3000 + 0.01 * r);
+            double fade = Math.Max(0, 1 - depth / fadeDepth);
+            return Math.Max(0, r - depth + (ground - r) * fade);
+        }
+
+        // Over an ocean, the layers above it lie between the ground and the ocean's ceiling (Lucas, on Minmus: a contact that
+        // followed the relief ran down into the smooth ceiling): a depth is its share of the ice over the ocean there; a contact
+        // deeper than the ceiling lies in the ocean (hidden) or under it, never over it. [Claude, revisar]
+        private double Over(double depth, double lat, double ground)
+        {
+            if (ocean == null || depth <= 0)
+            {
+                return At(depth, ground);
+            }
+
+            double ceilingRadius = ocean.CeilingRadius(lat);
+            double ceiling = Math.Min(ceilingRadius, ground);
+            double ceilingDepth = shown.Radius - ceilingRadius;
+            return depth < ceilingDepth
+                ? ground - (ground - ceiling) * depth / ceilingDepth
+                : Math.Min(At(depth, ground), ceiling);
+        }
+
+        // A band's top and bottom radius (m) at a latitude under ground of radius `ground`.
+        private double BandTop(Band b, double lat, double ground)
+        {
+            if (b.IsOcean && ocean != null)
+            {
+                return Math.Min(ocean.CeilingRadius(lat), ground);
+            }
+
+            return ReferenceEquals(b, underOcean) ? Math.Max(At(b.Top, ground), ocean.FloorRadius(lat)) : Over(b.Top, lat, ground);
+        }
+
+        private double BandBottom(Band b, double lat, double ground)
+        {
+            if (b.IsOcean && ocean != null)
+            {
+                return ocean.FloorRadius(lat);
+            }
+
+            return ReferenceEquals(b, underOcean) ? At(b.Bottom, ground) : Over(b.Bottom, lat, ground);
         }
 
         // (Re)builds the cut: the planet's surface without the quarter from `start` to `start` + 90 degrees, and its two faces.
+        // Called every frame while the cut turns with the camera: the faces and spheres are kept, only their meshes made anew
+        // (the ground under the faces read from the scaled mesh's radius map, Ground).
         private void Cut(CelestialBody body, float start)
         {
             wedgeStart = start;
-            foreach (Transform child in root.transform)
-            {
-                MeshFilter f = child.GetComponent<MeshFilter>();
-                if (f != null)
-                {
-                    Destroy(f.sharedMesh);
-                }
 
-                MeshRenderer r = child.GetComponent<MeshRenderer>();
-                if (r != null && r.sharedMaterial != shellSource)
-                {
-                    Destroy(r.sharedMaterial);
-                }
-
-                Destroy(child.gameObject);
-            }
-
-            // The surface: the planet's own mesh, less the triangles wholly inside the quarter, drawn by its own renderer.
-            if (cutMesh != null)
-            {
-                Destroy(cutMesh);
-            }
-
+            // The surface: the planet's own mesh, less the quarter, drawn by its own renderer.
+            Mesh oldCut = cutMesh;
             cutMesh = Shell(planetMesh, start);
             // Peeled down to a layer: the planet's surface is not drawn at all (KSP keeps its renderer on, so an empty mesh).
             if (emptyMesh == null)
@@ -441,23 +699,41 @@ namespace Subterra
             }
 
             planetFilter.sharedMesh = peel >= 0 ? emptyMesh : cutMesh;
+            if (oldCut != null)
+            {
+                Destroy(oldCut);
+            }
 
             // The two faces of the cut, in the meridian planes at its two sides.
-            faces = new GameObject[2];
+            if (faces == null)
+            {
+                faces = new GameObject[2];
+                for (int k = 0; k < 2; k++)
+                {
+                    faces[k] = new GameObject("face" + k) { layer = root.layer };
+                    faces[k].transform.SetParent(root.transform, false);
+                    faces[k].AddComponent<MeshFilter>();
+                    var fr = faces[k].AddComponent<MeshRenderer>();
+                    var m = new Material(Shader.Find("Hidden/Internal-Colored"));
+                    m.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+                    m.SetInt("_ZWrite", 1);
+                    m.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.LessEqual);
+                    m.renderQueue = 2000;
+                    fr.sharedMaterial = m;
+                    fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+
             for (int k = 0; k < 2; k++)
             {
-                faces[k] = new GameObject("face" + k) { layer = root.layer };
-                faces[k].transform.SetParent(root.transform, false);
                 faces[k].transform.localRotation = Quaternion.Euler(0, -(start + 90f * k), 0);
-                faces[k].AddComponent<MeshFilter>().sharedMesh = Face(body, k == 0, start + 90f * k);
-                var fr = faces[k].AddComponent<MeshRenderer>();
-                var m = new Material(Shader.Find("Hidden/Internal-Colored"));
-                m.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-                m.SetInt("_ZWrite", 1);
-                m.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.LessEqual);
-                m.renderQueue = 2000;
-                fr.sharedMaterial = m;
-                fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                MeshFilter filter = faces[k].GetComponent<MeshFilter>();
+                Mesh old = filter.sharedMesh;
+                filter.sharedMesh = Face(body, k == 0, start + 90f * k);
+                if (old != null)
+                {
+                    Destroy(old);
+                }
             }
 
             Spheres(body, start);
@@ -470,32 +746,96 @@ namespace Subterra
         // ---------------------------------------------------------------------------------------------------------------
         private int peel = -1;
         private readonly HashSet<int> glass = new HashSet<int>();
+        private readonly HashSet<int> hiddenBands = new HashSet<int>();
         private Mesh emptyMesh;
         private GameObject peeled;
+        private readonly List<GameObject> glassObjects = new List<GameObject>();
+        private bool spheresDirty = true;
         private float nextShade;
+
+        /// <summary>The spheres ticked in the key drawn solid, not glass (Lucas: an extra option to make them opaque).</summary>
+        private static bool opaqueSpheres;
+
+        /// <summary>The peeled layer as a whole sphere, the cut's quarter closed (Lucas: peeled layers as complete spheres).</summary>
+        private static bool wholePeel;
 
         private const int SphereLat = 45, SphereLon = 90;
 
-        // A band's top radius (m) at a latitude: the ocean's ceiling shell for the ocean, else its depth under the datum.
-        private double TopRadius(Band b, double lat) => b.IsOcean && ocean != null ? ocean.CeilingRadius(lat) : shown.Radius - b.Top;
-
+        // The peeled sphere follows the cut (made anew as it turns); the ticked ones go all round and are made again only when
+        // the choice changes.
         private void Spheres(CelestialBody body, float start)
         {
-            peeled = null;
-            if (peel >= 0 && peel < bands.Count)
+            if (spheresDirty)
             {
-                peeled = SphereObject("peeled", Sphere(bands[peel], start + 90f, 270f, bands[peel].Colour, 1f), opaque: true);
-                Shade();
+                spheresDirty = false;
+                DestroySphere(peeled);
+                peeled = null;
+                foreach (GameObject g in glassObjects)
+                {
+                    DestroySphere(g);
+                }
+
+                glassObjects.Clear();
+                foreach (int i in glass)
+                {
+                    if (i < bands.Count && !hiddenBands.Contains(i) && (peel < 0 || bands[i].Top > bands[peel].Top))
+                    {
+                        Color c = bands[i].Colour;
+                        glassObjects.Add(opaqueSpheres
+                            ? SphereObject("solid" + i, Sphere(bands[i], 0f, 360f, c), opaque: true)
+                            : SphereObject("glass" + i, Sphere(bands[i], 0f, 360f, new Color(c.r, c.g, c.b, 0.3f)), opaque: false, queue: 3000 + i));
+                    }
+                }
+
+                lastShade = -1;
             }
 
-            foreach (int i in glass)
+            if (peel >= 0 && peel < bands.Count && (peeled == null || !wholePeel))
             {
-                if (i < bands.Count && (peel < 0 || bands[i].Top > bands[peel].Top))
+                Mesh mesh = wholePeel ? Sphere(bands[peel], 0f, 360f, bands[peel].Colour) : Sphere(bands[peel], start + 90f, 270f, bands[peel].Colour);
+                if (peeled == null)
                 {
-                    Color c = bands[i].Colour;
-                    SphereObject("glass" + i, Sphere(bands[i], 0f, 360f, new Color(c.r, c.g, c.b, 0.3f), 1f), opaque: false, queue: 3000 + i);
+                    peeled = SphereObject("peeled", mesh, opaque: true);
                 }
+                else
+                {
+                    MeshFilter filter = peeled.GetComponent<MeshFilter>();
+                    Mesh old = filter.sharedMesh;
+                    filter.sharedMesh = mesh;
+                    Destroy(old);
+                }
+
+                Shade(peeled, bands[peel].Colour);
             }
+
+            if (lastShade < 0)
+            {
+                ShadeSolids();
+            }
+        }
+
+        private float lastShade = -1;
+
+        private static void DestroySphere(GameObject go)
+        {
+            if (go == null)
+            {
+                return;
+            }
+
+            MeshFilter f = go.GetComponent<MeshFilter>();
+            if (f != null)
+            {
+                Destroy(f.sharedMesh);
+            }
+
+            MeshRenderer r = go.GetComponent<MeshRenderer>();
+            if (r != null)
+            {
+                Destroy(r.sharedMaterial);
+            }
+
+            Destroy(go);
         }
 
         private GameObject SphereObject(string name, Mesh mesh, bool opaque, int queue = 2000)
@@ -521,8 +861,9 @@ namespace Subterra
         }
 
         // A latitude-longitude sphere at a band's top, over `span` degrees of longitude from `from` (the peeled one leaves the
-        // cut's quarter out), its vertices coloured.
-        private Mesh Sphere(Band b, float from, float span, Color colour, float alpha)
+        // cut's quarter out), its vertices coloured. It keeps the relief the band's top has there: on an irregular body a
+        // smaller copy of its shape (Lucas: irregular layers in 3D).
+        private Mesh Sphere(Band b, float from, float span, Color colour)
         {
             var vertices = new List<Vector3>();
             var colours = new List<Color>();
@@ -532,11 +873,12 @@ namespace Subterra
             for (int i = 0; i <= SphereLat; i++)
             {
                 double lat = -90 + 180.0 * i / SphereLat;
-                double radius = TopRadius(b, lat) * scale;
                 double cl = Math.Cos(lat * Math.PI / 180), sl = Math.Sin(lat * Math.PI / 180);
                 for (int j = 0; j <= lons; j++)
                 {
-                    double lon = (from + span * j / lons) * Math.PI / 180;
+                    double lonDeg = from + span * j / lons;
+                    double radius = BandTop(b, lat, Ground(lat, lonDeg)) * scale;
+                    double lon = lonDeg * Math.PI / 180;
                     vertices.Add(new Vector3((float)(cl * Math.Cos(lon) * radius), (float)(sl * radius), (float)(cl * Math.Sin(lon) * radius)));
                     colours.Add(colour);
                 }
@@ -560,23 +902,46 @@ namespace Subterra
             return mesh;
         }
 
-        // The peeled sphere lit by the sun: each vertex its colour times how much it faces the sun.
+        // The solid spheres lit by the sun (every two seconds, and when made): each vertex its colour times how much it faces
+        // the sun; a star's own, unlit.
         private void Shade()
         {
-            if (peeled == null || peel < 0 || peel >= bands.Count)
+            nextShade = Time.time + 2f;
+            if (peeled != null && peel >= 0 && peel < bands.Count)
+            {
+                Shade(peeled, bands[peel].Colour);
+            }
+
+            ShadeSolids();
+        }
+
+        private void ShadeSolids()
+        {
+            lastShade = Time.time;
+            if (!opaqueSpheres)
             {
                 return;
             }
 
-            Mesh mesh = peeled.GetComponent<MeshFilter>().sharedMesh;
-            Vector3 toSun = root.transform.InverseTransformDirection(
-                (ScaledSpace.LocalToScaledSpace(FlightGlobals.Bodies[0].position) - root.transform.position).normalized).normalized;
+            foreach (GameObject g in glassObjects)
+            {
+                if (g != null && int.TryParse(g.name.Substring("solid".Length), out int i) && i < bands.Count)
+                {
+                    Shade(g, bands[i].Colour);
+                }
+            }
+        }
+
+        private void Shade(GameObject go, Color c)
+        {
+            Mesh mesh = go.GetComponent<MeshFilter>().sharedMesh;
+            Vector3 world = ToSun();
+            Vector3 toSun = world == Vector3.zero ? Vector3.zero : root.transform.InverseTransformDirection(world).normalized;
             Vector3[] v = mesh.vertices;
             var colours = new Color[v.Length];
-            Color c = bands[peel].Colour;
             for (int i = 0; i < v.Length; i++)
             {
-                float light = 0.35f + 0.65f * Mathf.Max(0, Vector3.Dot(v[i].normalized, toSun));
+                float light = toSun == Vector3.zero ? 1f : 0.35f + 0.65f * Mathf.Max(0, Vector3.Dot(v[i].normalized, toSun));
                 colours[i] = new Color(c.r * light, c.g * light, c.b * light, 1);
             }
 
@@ -586,20 +951,37 @@ namespace Subterra
         private void SetPeel(int i)
         {
             peel = peel == i ? -1 : i;
-            if (shown != null && root != null)
-            {
-                Cut(shown, wedgeStart);
-            }
+            Recut();
         }
 
         private void SetGlass(int i, bool on)
         {
             if (on ? glass.Add(i) : glass.Remove(i))
             {
-                if (shown != null && root != null)
+                Recut();
+            }
+        }
+
+        // A layer hidden from the faces, the labels and the spheres, or shown again (Lucas: something to hide layers).
+        private void SetHidden(int i, bool hide)
+        {
+            if (hide ? hiddenBands.Add(i) : hiddenBands.Remove(i))
+            {
+                if (hide && peel == i)
                 {
-                    Cut(shown, wedgeStart);
+                    peel = -1;
                 }
+
+                Recut();
+            }
+        }
+
+        private void Recut()
+        {
+            spheresDirty = true;
+            if (shown != null && root != null)
+            {
+                Cut(shown, wedgeStart);
             }
         }
 
@@ -754,49 +1136,13 @@ namespace Subterra
             float toward = first ? 1f : -1f;
             double r = body.Radius;
 
-            // The ground along the cut (Lucas: the outer layers should meet the terrain; on Minmus its relief is large beside
-            // its radius): the terrain's radius at each step of the face, from pole to pole at the face's longitude (the
-            // scaled body's frame is the geographic one: x longitude 0, y north, z longitude 90).
+            // The ground along the cut, from pole to pole at the face's longitude (Lucas: the outer layers should meet the
+            // terrain), read from the scaled mesh drawn round it (the scaled body's frame is the geographic one: x longitude
+            // 0, y north, z longitude 90).
             var ground = new double[Segments + 1];
             for (int s = 0; s <= Segments; s++)
             {
-                double lat = -90 + 180.0 * s / Segments;
-                ground[s] = body.pqsController != null ? KspSampler.SurfaceRadius(body, lat, longitude) : r;
-            }
-
-            // A depth's radius at step s: the relief carried down, fading out by a quarter of the radius (the core stays round).
-            double At(double depth, int s)
-            {
-                if (depth >= r - 1)
-                {
-                    return 0;
-                }
-
-                // Only the shallow layers follow the ground (Lucas: the inner layers looked ragged, worst round the oceans):
-                // the relief is gone a few km down (3 km plus 1 % of the radius, at most a quarter of it).
-                double fade = Math.Max(0, 1 - depth / Math.Min(0.25 * r, 3000 + 0.01 * r));
-                return Math.Max(0, r - depth + (ground[s] - r) * fade);
-            }
-
-            void Annulus(double outerDepth, double innerDepth, Color colour, float lift) =>
-                Ring(s => Over(outerDepth, s), s => Over(innerDepth, s), colour, lift);
-
-            // Over an ocean, the layers above it lie between the ground and the ocean's ceiling (Lucas, on Minmus: a contact that
-            // followed the relief ran down into the smooth ceiling and merged with it): a depth is its share of the ice over the
-            // ocean there, so the relief fades into the ceiling's shape instead of cutting through it; a contact deeper than the
-            // ceiling at that latitude lies in the ocean (hidden) or under it, never over it. [Claude, revisar]
-            double Over(double depth, int s)
-            {
-                if (ocean == null || depth <= 0)
-                {
-                    return At(depth, s);
-                }
-
-                double ceiling = Math.Min(ocean.CeilingRadius(Latitude(s)), ground[s]);
-                double ceilingDepth = r - ocean.CeilingRadius(Latitude(s));
-                return depth < ceilingDepth
-                    ? ground[s] - (ground[s] - ceiling) * depth / ceilingDepth
-                    : Math.Min(At(depth, s), ceiling);
+                ground[s] = Ground(Latitude(s), longitude);
             }
 
             // Inside the ocean (between its ceiling and floor): a contact there is under the water, not drawn over it.
@@ -830,45 +1176,33 @@ namespace Subterra
                 }
             }
 
-            // Under the ocean is rock, not the ice over it (Lucas: Eeloo's water ice looked bugged): its floor is shallower away
-            // from the equator than the ice layer's bottom, so the layer under the ocean rises to meet the floor there.
             double oceanFloorDepth = ocean != null ? r - ocean.FloorRadius(0) : double.NaN;
-            bool UnderOcean(Band b) => ocean != null && !b.IsOcean && b.Top >= oceanFloorDepth - 1;
-            bool Above(Band b) => peel >= 0 && peel < bands.Count && !ReferenceEquals(b, bands[peel]) && b.Top < bands[peel].Top;
+            bool Gone(int k) => hiddenBands.Contains(k)
+                || (peel >= 0 && peel < bands.Count && k != peel && bands[k].Top < bands[peel].Top);
 
             for (int k = 0; k < bands.Count; k++)
             {
-                Band b = bands[k];
-                // Peeled: the layers over the one shown as a sphere are gone.
-                if (Above(b))
+                // Peeled: the layers over the one shown as a sphere are gone; and so are the ones hidden in the key.
+                if (Gone(k))
                 {
                     continue;
                 }
 
-                if (b.IsOcean && ocean != null)
-                {
-                    Ring(s => Math.Min(ocean.CeilingRadius(Latitude(s)), ground[s]), s => ocean.FloorRadius(Latitude(s)), b.Colour, 0.02f);
-                }
-                else if (UnderOcean(b))
-                {
-                    Ring(s => Math.Max(At(b.Top, s), ocean.FloorRadius(Latitude(s))), s => At(b.Bottom, s), b.Colour, 0.01f);
-                }
-                else
-                {
-                    Annulus(b.Top, b.Bottom, b.Colour, 0f);
-                }
+                Band b = bands[k];
+                float lift = b.IsOcean ? 0.02f : ReferenceEquals(b, underOcean) ? 0.01f : 0f;
+                Ring(s => BandTop(b, Latitude(s), ground[s]), s => BandBottom(b, Latitude(s), ground[s]), b.Colour, lift);
             }
 
             var line = new Color(0.06f, 0.06f, 0.06f, 1);
             double px = r * 0.0015;
             for (int k = 0; k < bands.Count; k++)
             {
-                Band b = bands[k];
-                if (Above(b))
+                if (Gone(k))
                 {
                     continue;
                 }
 
+                Band b = bands[k];
                 if (b.IsOcean && ocean != null)
                 {
                     // The ocean's ceiling and floor lines follow its shells too.
@@ -878,15 +1212,14 @@ namespace Subterra
                 else if (b.Bottom < r - 1 && !(ocean != null && Math.Abs(b.Bottom - oceanFloorDepth) < 1))
                 {
                     // (A layer ending at the ocean's floor: that line is the ocean's own.) None inside the ocean.
-                    double bottom = b.Bottom;
-                    Ring(s => { double c = Over(bottom, s); return InOcean(c, s) ? c : c + px; },
-                        s => { double c = Over(bottom, s); return InOcean(c, s) ? c : c - px; }, line, 0.04f);
+                    Ring(s => { double c = BandBottom(b, Latitude(s), ground[s]); return InOcean(c, s) ? c : c + px; },
+                        s => { double c = BandBottom(b, Latitude(s), ground[s]); return InOcean(c, s) ? c : c - px; }, line, 0.04f);
                 }
             }
 
             if (peel < 0)
             {
-                Annulus(-px * 0.5, px * 1.5, new Color(0.95f, 0.95f, 0.95f, 1), 0.05f);
+                Ring(s => Over(-px * 0.5, Latitude(s), ground[s]), s => Over(px * 1.5, Latitude(s), ground[s]), new Color(0.95f, 0.95f, 0.95f, 1), 0.05f);
             }
 
             // The blocks the face goes through: a lumpy disc where its plane cuts each (the face's x along its longitude, y north).
@@ -957,9 +1290,10 @@ namespace Subterra
             // No two names on top of each other (Lucas: thin bands' names overlapped): a name whose box would touch one
             // already drawn is left to the key.
             var drawn = new List<Rect>();
-            foreach (Band b in bands)
+            for (int k = 0; k < bands.Count; k++)
             {
-                if (peel >= 0 && peel < bands.Count && !ReferenceEquals(b, bands[peel]) && b.Top < bands[peel].Top)
+                Band b = bands[k];
+                if (hiddenBands.Contains(k) || (peel >= 0 && peel < bands.Count && !ReferenceEquals(b, bands[peel]) && b.Top < bands[peel].Top))
                 {
                     continue;
                 }
@@ -986,8 +1320,8 @@ namespace Subterra
                 GUI.Label(rect, b.Name, style);
             }
 
-            keyRect.width = 460;
-            keyRect.height = KeyTop + (bands.Count + blocks.Count) * KeyRow + 44;
+            keyRect.width = 520;
+            keyRect.height = KeyTop + (bands.Count + blocks.Count) * KeyRow + 4 + OptionRows * KeyRow + 44;
             keyRect = GUI.Window(GetInstanceID(), keyRect, Key, Localizer.Format("#Subterra_LayerMap_Title", shown.displayName.LocalizeRemoveGender()));
         }
 
@@ -1009,8 +1343,8 @@ namespace Subterra
         }
 
         // Laid out by hand, a row per band, the window as tall as its rows (Lucas: the key came out an empty bar; and before,
-        // its colours as tiny pixels: a 1x1 texture drawn at its own size).
-        private const float KeyRow = 21, KeyTop = 26;
+        // its colours as tiny pixels: a 1x1 texture drawn at its own size). Under the rows, the options.
+        private const float KeyRow = 21, KeyTop = 26, OptionRows = 2;
 
         private void Key(int id)
         {
@@ -1018,17 +1352,32 @@ namespace Subterra
             {
                 Band b = bands[i];
                 float y = KeyTop + i * KeyRow;
-                // The peeled layer stands out; a click on a row peels down to it (or back), the box shows it as a glass sphere.
+                // The peeled layer stands out; a click on a row peels down to it (or back); "show" hides it or shows it; the
+                // box shows it as a sphere.
                 if (i == peel)
                 {
                     GUI.Box(new Rect(4, y, keyRect.width - 8, KeyRow), GUIContent.none);
                 }
 
+                bool hiddenRow = hiddenBands.Contains(i);
+                Color before = GUI.color;
+                if (hiddenRow)
+                {
+                    GUI.color = new Color(1, 1, 1, 0.45f);
+                }
+
                 GUI.DrawTexture(new Rect(10, y + 3, 18, 14), Swatch(b.Colour), ScaleMode.StretchToFill);
-                if (GUI.Button(new Rect(34, y, keyRect.width - 120, KeyRow),
-                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? ", " + Kelvin(b.Temperature.Value) : "")}"), GUI.skin.label))
+                if (GUI.Button(new Rect(34, y, keyRect.width - 200, KeyRow),
+                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? ", " + Kelvin(b.Temperature.Value) : "")}"), GUI.skin.label) && !hiddenRow)
                 {
                     SetPeel(i);
+                }
+
+                GUI.color = before;
+                bool show = GUI.Toggle(new Rect(keyRect.width - 162, y, 78, KeyRow), !hiddenRow, Localizer.Format("#Subterra_LayerMap_Show"));
+                if (show == hiddenRow)
+                {
+                    SetHidden(i, !show);
                 }
 
                 bool on = glass.Contains(i);
@@ -1049,7 +1398,29 @@ namespace Subterra
                     Km(k.Spec.Depth), Km(2 * k.Spec.Radius), k.Spec.Lat.ToString("F0"), k.Spec.Lon.ToString("F0")));
             }
 
-            GUI.Label(new Rect(10, KeyTop + (bands.Count + blocks.Count) * KeyRow + 2, keyRect.width - 20, 36), Localizer.Format("#Subterra_LayerMap_Hint"), hintStyle ?? (hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true }));
+            // The options: the cut turning with the camera, solid spheres, the peeled layer whole.
+            float oy = KeyTop + (bands.Count + blocks.Count) * KeyRow + 4;
+            bool turn = GUI.Toggle(new Rect(10, oy, 220, KeyRow), Follow, Localizer.Format("#Subterra_LayerMap_Follow"));
+            if (turn != Follow)
+            {
+                Follow = turn;
+            }
+
+            bool solid = GUI.Toggle(new Rect(236, oy, keyRect.width - 246, KeyRow), opaqueSpheres, Localizer.Format("#Subterra_LayerMap_Opaque"));
+            if (solid != opaqueSpheres)
+            {
+                opaqueSpheres = solid;
+                Recut();
+            }
+
+            bool whole = GUI.Toggle(new Rect(10, oy + KeyRow, keyRect.width - 20, KeyRow), wholePeel, Localizer.Format("#Subterra_LayerMap_WholePeel"));
+            if (whole != wholePeel)
+            {
+                wholePeel = whole;
+                Recut();
+            }
+
+            GUI.Label(new Rect(10, oy + OptionRows * KeyRow + 2, keyRect.width - 20, 36), Localizer.Format("#Subterra_LayerMap_Hint"), hintStyle ?? (hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, wordWrap = true }));
             GUI.DragWindow();
         }
 
@@ -1106,6 +1477,9 @@ namespace Subterra
             }
 
             ShowOthers();
+            FlaresOn();
+            glassObjects.Clear();
+            radiusMap = null;
 
             // The planet's own mesh back.
             if (planetFilter != null && planetMesh != null)

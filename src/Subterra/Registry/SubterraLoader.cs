@@ -70,6 +70,7 @@ namespace Subterra
             CameraPatch.Register();
             ThermalPatches.Register();
             WarpPatch.Register();
+            OrbitLinePatch.Register();
             SciencePatches.Register();
             ResourcePatch.Register();
             ScattererPatch.Register();
