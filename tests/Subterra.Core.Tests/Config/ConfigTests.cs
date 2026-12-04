@@ -42,7 +42,7 @@ namespace Subterra.Core.Tests.Config
             {
                 var r = BodySpecParser.Parse(CfgText.Parse(File.ReadAllText(file))[0]);
                 Assert.True(r.Warnings.Count == 0, Path.GetFileName(file) + ": " + string.Join("; ", r.Warnings));
-                // The planet packs' bodies (OPM, MPE) have their interiors only so far: no caves yet (Lucas, 2026-12-03).
+                // Not every planet-pack body has caves yet (OPM's solid worlds do; MPE only Havous and Ervo), nor do gas giants and stars.
                 bool pack = file.Contains(Path.DirectorySeparatorChar + "OPM" + Path.DirectorySeparatorChar) || file.Contains(Path.DirectorySeparatorChar + "MPE" + Path.DirectorySeparatorChar)
                     || file.Contains(Path.DirectorySeparatorChar + "GasGiants" + Path.DirectorySeparatorChar)
                     || file.Contains(Path.DirectorySeparatorChar + "Stars" + Path.DirectorySeparatorChar);
