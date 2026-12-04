@@ -208,7 +208,13 @@ PART 6 - Subsurface radar                                                 [DONE]
 -------------------------------------------------------------------------------
 PART 7 - Other planet packs, contracts, impacts                        [PLANNED]
 -------------------------------------------------------------------------------
-  [PLANNED] Configs for Outer Planets Mod (OPM) and Minor Planets Expansion (MPE) (e.g. Vant as a Vesta analogue).
+  [DONE 2026-12-04, untested in game] Configs for Outer Planets Mod (OPM) and Minor Planets Expansion (MPE)
+            (tools/make-opm-mpe-cfg.sh, loaded only with their pack): layers, oceans, procedural caves, named sites
+            placed by biome, props and resource rules on every body with terrain. MPE: Vant (Vesta: trough caves with
+            ice, old lava tubes, a mud volcano throat), Zore (tubes left by flowing iron, an iron crystal room), Ervo
+            (oxygen vents, glacier cracks), Archae (canyon wall caves), Havous (blue lake, ice caves), Mracksis (red ice
+            caves), Soden (the Time Capsule), Crokslev (outburst cavern, vents), one small cave on each of the smallest.
+            The gas and ice giants have only their layers in the layer map.
   [DONE 2026-12-04, untested in game] Career: four contracts of KSP's own (no Contract Configurator): go inside a
             named cave nobody entered, make N sure radar finds on a world, bring back or send home a core sample of a
             layer, go D m under the ground (30/100/300 by prestige). Rewards weighted by the world (stock destination

@@ -496,30 +496,88 @@ shell() { # top lid iceBottom floorBottom
 # ---------------------------------------------------------------------------------------------------------------------
 # MPE
 # ---------------------------------------------------------------------------------------------------------------------
-{ head_pack MPE Vant VT 179 "a small world like Vesta, melted and sorted early: a basaltic (eucrite) crust, a diogenite lower crust, an olivine mantle and an iron core"
+# MPE content (Lucas, 2026-12-04: only Havous and Ervo had caves; the same content as the stock planets). Each body as
+# the notes have it (docs/superpowers/notes/requisitos-partes-3-7.md): Vant's equatorial troughs and old lava tubes,
+# Zore's ferrovolcanic tubes, ice caves under Mracksis's tholins, Ervo's oxygen vents and glacier crevasses, Archae's
+# canyon walls, Soden's time capsule, Crokslev's outburst caverns, sublimation pits on the comets, and one curiosity on
+# each of the smallest. Named sites placed by biome (snapBiome), sealed copies elsewhere in it. [Claude, revisar]
+
+# Vant, like Vesta: troughs round its equator (Divalia Fossae; MPE's biomes Equator and Valleys) with fracture caves and
+# pockets of ice in their walls (MPE calls Vant mostly ice); old lava tubes in its basalt, most fallen in; the throat of
+# its mud volcano (MPE's Mudcano); voids in the broken rock under its craters.
+{ head_pack MPE Vant VT 179 "a small world like Vesta, melted and sorted early: a basaltic (eucrite) crust, a diogenite lower crust, an olivine mantle and an iron core; fracture caves with ice in its equatorial troughs, old lava tubes, a mud volcano's throat"
   layer MudcanoMud 0 300 0.2 1.8 2 "0.42,0.36,0.30" "Mudcano" "Water:0.02"
   regolith 20
   layer EucriteBasalt 20 8000 0.6 3.0 4 "0.40,0.38,0.36"
   layer DiogeniteLowerCrust 8000 20000 0.7 3.3 4 "0.50,0.48,0.38"
   layer LithosphericMantle 20000 48000 0.85 3.3 4 "0.44,0.48,0.32"
   layer IronCore 48000 69000 0.95 7.0 1.5 "0.62,0.42,0.22"
-  foot; } | write MPE Vant
+  printf '\t}\n'
+  bsite VantDivaliaCaves "Equator" 2
+  bnode 69000 0 40 0 0 30 20 60 skylight 8
+  bnode 69000 0 40 150 400 90 30 80
+  bnode 69000 0 40 200 900 150 90 90 chamber
+  bnode 69000 0 40 150 1400 200 25 60 end
+  edge 0 1 0.1 0.15; edge 1 2 0.1 0.15; edge 2 3 0.1 0.15
+  printf '\t}\n'
+  bsite VantOldTube "Lowlands" 2
+  bnode 69000 30 100 0 0 25 60 30 skylight 15
+  bnode 69000 30 100 400 300 35 70 35
+  bnode 69000 30 100 900 500 45 120 45 chamber
+  bnode 69000 30 100 1500 600 50 60 30 end
+  edge 0 1 0.35 0.15; edge 1 2 0.35 0.15; edge 2 3 0.35 0.15
+  printf '\t}\n'
+  # The mud came up a pipe from a pocket of wet rock: the pipe is hollow now, a room at its root.
+  bsite VantMudcanoThroat "Mudcano" 0
+  bnode 69000 -20 -60 0 0 20 20 20 skylight 9
+  bnode 69000 -20 -60 80 40 120 30 40
+  bnode 69000 -20 -60 40 120 260 90 60 chamber
+  edge 0 1 0.6 0.1; edge 1 2 0.6 0.1
+  printf '\t}\n'
+  field VantFossae fissure "Equator, Valleys" 2 "8, 50" "800, 4000" "20, 150" "1500, 4000" 0.5 0.25 0.5 152
+  field VantTubes lava "Lowlands, Highlands" 0.8 "10, 80" "1000, 6000" "15, 80" "1500, 4000" 0.3 0.15 0.6 153
+  field VantBreccia rubble "Craters, Crags" 2 "8, 40" "400, 1500" "20, 150" "800, 2000" 0.5 0.3 0.6 154
+  rocks
+  scatter IcePockets "Subterra/Props/IceCluster01" floor "TubeGallery, TubeChamber, TubeBranch" 0.8 "0.4, 1.6" 0.8 false 0.02 0.4 1.5 0.15 "VantDivaliaCaves"
+  rule Water FrozenVault "" "" 0.05
+  rule Ore TubeChamber "" 2 ""
+  printf '}\n'; } | write MPE Vant
 
-{ head_pack MPE Zore ZR 161 "a metal-rich world, a core stripped of most of its mantle: its lowlands bare metal, a thin rocky remnant elsewhere"
+# Zore, like Psyche: a stripped iron core. Molten iron once ran over its lowlands and left tubes in the metal (the
+# ferrovolcanism proposed for Psyche); cracks where the core shrank as it cooled; a sealed room of iron crystals
+# (Widmanstätten pattern) under its biggest crater.
+{ head_pack MPE Zore ZR 161 "a metal-rich world, a core stripped of most of its mantle: its lowlands bare metal with tubes left by flowing iron, a thin rocky remnant elsewhere cracked as the core shrank"
   layer MetalPlains 0 3000 0.85 7.2 1 "0.62,0.60,0.56" "MetalLowlands" "Ore:0.06;MetallicOre:0.05"
   regolith 10
   layer Megaregolith 10 2000 0.45 2.6 2 "0.48,0.46,0.44"
   layer LithosphericMantle 2000 6000 0.85 3.3 3 "0.44,0.48,0.32"
   layer IronCore 6000 34500 0.95 7.2 1 "0.62,0.42,0.22" "*" "Ore:0.04;MetallicOre:0.03"
-  foot; } | write MPE Zore
+  printf '\t}\n'
+  bsite ZoreIronTube "MetalLowlands" 2
+  bnode 34500 -10 20 0 0 20 40 25 skylight 12
+  bnode 34500 -10 20 300 200 30 50 30
+  bnode 34500 -10 20 600 500 40 90 40 chamber
+  bnode 34500 -10 20 800 900 45 40 25 end
+  edge 0 1 0.3 0.1; edge 1 2 0.3 0.1; edge 2 3 0.3 0.1
+  printf '\t}\n'
+  bsite ZoreKamaciteGeode "MajorCraters" 0
+  bnode 34500 40 -120 0 0 400 60 50 geode
+  printf '\t}\n'
+  field ZoreFerroTubes lava "MetalLowlands" 2.5 "10, 60" "800, 4000" "15, 60" "1000, 3000" 0.3 0.2 0.5 155
+  field ZoreShrinkCracks fissure "CraggleField, RockyHighlands" 1.5 "8, 40" "600, 3000" "15, 100" "1500, 4000" 0.5 0.2 0.5 156
+  rocks
+  geodes
+  rule MetallicOre TubeGallery "" 2 ""
+  rule Ore TubeChamber "" 2 ""
+  printf '}\n'; } | write MPE Zore
 
 # Ervo, like Eris (Lucas, 2026-12-04: oceans on Mracksis and Ervo after JWST's observations). JWST found the deuterium in
 # Eris's and Makemake's methane too low for primordial ice: methane made in a warm interior, by hot water on rock or by
 # cooking organics in a hot core (Grundy et al. 2024). So Ervo keeps an ocean deep under a thick shell, over hydrated rock
 # warmed by its core, with vents on its floor; its oxygen (MPE: why so much is debated) is ocean water split by
-# radiation and leaking up through conduits under its lakes. [Claude, revisar]
+# radiation and leaking up through conduits under its lakes. Crevasses in its glaciers. [Claude, revisar]
 { head_pack MPE Ervo EV2 81 "a cold world like Eris: oxygen ice lakes and glaciers over a thick ice shell; deep below an ocean warmed by a hot rocky core, where the methane JWST saw was made, its oxygen leaking up through conduits"
-  layer OxygenIce 0 200 0.1 1.4 0.3 "0.72,0.78,0.86" "OxygenLakes"
+  layer OxygenIce 0 200 0.1 1.4 0.3 "0.72,0.78,0.86" "OxygenLakes" "Oxygen:0.05"
   layer WaterIce 0 2000 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, RoughGlacierField, SmoothGlacierField, MinorGlacierField, Poles" "Water:0.05"
   layer MethaneIce 0 300 0.2 0.5 0.5 "0.80,0.78,0.76" "HighlandFlats, Mountains" "LqdMethane:0.02"
   regolith 15
@@ -529,24 +587,61 @@ shell() { # top lid iceBottom floorBottom
   layer RockyMantle 75000 160000 0.85 3.0 3 "0.46,0.36,0.26"
   layer IronCore 160000 192000 0.95 5.0 1.5 "0.62,0.42,0.22"
   printf '\t}\n'
+  # Where the oxygen comes up: a vent under a lake of oxygen ice, a pipe spiralling down to a room.
+  bsite ErvoOxygenVent "OxygenLakes" 2
+  bnode 192000 20 60 0 0 20 20 20 skylight 9
+  bnode 192000 20 60 100 50 150 30 40
+  bnode 192000 20 60 50 150 350 80 50 chamber
+  edge 0 1 0.6 0.1; edge 1 2 0.6 0.1
+  printf '\t}\n'
+  bsite ErvoCrevasse "RoughGlacierField" 2
+  bnode 192000 -40 -30 0 0 20 20 60 skylight 7
+  bnode 192000 -40 -30 400 100 80 20 90
+  bnode 192000 -40 -30 900 150 140 70 80 chamber
+  bnode 192000 -40 -30 1300 100 170 20 50 end
+  edge 0 1 0.1 0.1; edge 1 2 0.1 0.1; edge 2 3 0.1 0.1
+  printf '\t}\n'
   field ErvoConduits conduit "OxygenLakes, CoastalBasins, ImpactBasin" 1 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 151
+  field ErvoCrevasses fissure "RoughGlacierField, SmoothGlacierField, MinorGlacierField, Glaciers" 1.5 "8, 40" "800, 4000" "15, 120" "1500, 4000" 0.5 0.25 0.5 157
+  field ErvoHighlands fissure "Mountains, HighlandFlats" 0.8 "8, 50" "800, 4000" "15, 120" "1500, 4000" 0.5 0.25 0.6 158
   ices
+  rule Water FrozenVault "" "" 0.05
   ocean 40000 48000 14000 1050 268 "0.04, 0.10, 0.16" '\t\tventChance = 0.15\n\t\ttowerChance = 0.1\n\t\ttowerLength = 150\n'
   printf '}\n'; } | write MPE Ervo
 
-{ head_pack MPE Archae AR 81 "Ervo's moon: a fractured icy crust cut by a great canyon, rock and ice mixed below, a rocky core"
+# Archae, Ervo's moon: caves in the walls of its great canyon and the cracks beside it; a vault under its lone glacier.
+{ head_pack MPE Archae AR 81 "Ervo's moon: a fractured icy crust cut by a great canyon with caves in its walls, rock and ice mixed below, a rocky core"
   layer WaterIce 0 500 0.45 0.95 0.5 "0.64,0.68,0.72" "LoneGlacier"
   iceRegolith 20
   layer FracturedIce 20 4000 0.3 0.8 0.5 "0.62,0.62,0.62" "*" "Water:0.02"
   layer IcyCrust 4000 25000 0.45 1.8 1 "0.56,0.55,0.53" "*" "Water:0.02"
   layer IceRockMix 25000 35000 0.5 1.8 0.5 "0.50,0.48,0.45"
   layer RockyCore 35000 55000 0.6 2.4 1 "0.44,0.42,0.40"
-  foot; } | write MPE Archae
+  printf '\t}\n'
+  bsite ArchaeCanyonCaves "GrandCanyon" 2
+  bnode 55000 0 0 0 0 30 20 50 skylight 8
+  bnode 55000 0 0 200 300 80 40 70 chamber
+  bnode 55000 0 0 300 700 120 25 60
+  bnode 55000 0 0 450 1100 160 70 60 chamber
+  bnode 55000 0 0 500 1400 180 20 40 end
+  edge 0 1 0.15 0.15; edge 1 2 0.15 0.15; edge 2 3 0.15 0.15; edge 3 4 0.15 0.15
+  printf '\t}\n'
+  bsite ArchaeGlacierVault "LoneGlacier" 0
+  bnode 55000 50 120 0 0 25 20 20 skylight 7
+  bnode 55000 50 120 200 100 120 140 70 chamber
+  edge 0 1 0.4 0.1
+  printf '\t}\n'
+  field ArchaeCanyonWalls fissure "GrandCanyon, Canyons, Cracks" 2.5 "8, 50" "800, 4000" "15, 120" "1200, 3000" 0.5 0.3 0.5 159
+  field ArchaeBand fissure "Band, GrandMountains, Crags" 0.8 "8, 40" "600, 3000" "15, 100" "1500, 4000" 0.5 0.2 0.6 160
+  ices
+  rule Water FrozenVault "" "" 0.05
+  printf '}\n'; } | write MPE Archae
 
 # Havous, like Haumea (Lucas, 2026-12-04: could Havous hold an ocean under its surface?): squashed by its fast spin, mostly
 # rock under a thin shell of crystalline ice (crystalline, not the amorphous ice of old surfaces: something renews it).
 # A thin, cold ocean of ammonia water between the shell and the rock; under its blue patch (Mare Transformatio, biome
-# Scar) ocean water that came up a crack froze over a lake that is still liquid. [Claude, revisar]
+# Scar) ocean water that came up a crack froze over a lake that is still liquid. Ice caves in its crystalline mountains,
+# glacier caves, and a deep crack at Point Zero. [Claude, revisar]
 { head_pack MPE Havous HV 102 "a fast-spinning, flattened world like Haumea: crystalline ice over a thin shell, a cold ammonia-water ocean, hydrated rock, a big rocky mantle and an iron core; under its blue patch new ice over a lake"
   layer FreshBlueIce 0 3000 0.4 0.95 0.5 "0.56,0.72,0.86" "Scar" "Water:0.05"
   layer WaterIce 0 1500 0.45 0.95 0.5 "0.64,0.68,0.72" "Glaciers, IceFields, Poles" "Water:0.05"
@@ -561,14 +656,32 @@ shell() { # top lid iceBottom floorBottom
   bsite HavousBlueLake "Scar" 1
   bnode 116666 0 0 0 0 2500 1200 150 lake 10 "" "0.20,0.45,0.70"
   printf '\t}\n'
+  bsite HavousTimorIceCaves "MontesTimor" 1
+  bnode 116666 30 90 0 0 20 20 25 skylight 6
+  bnode 116666 30 90 200 100 60 25 40
+  bnode 116666 30 90 350 250 80 70 55 chamber
+  bnode 116666 30 90 500 200 130 20 30 end
+  edge 0 1 0.6 0.15; edge 1 2 0.6 0.15; edge 2 3 0.6 0.15
+  printf '\t}\n'
+  bsite HavousPointZeroRift "PointZero" 0
+  bnode 116666 -10 -90 0 0 30 20 50 skylight 7
+  bnode 116666 -10 -90 600 200 100 50 80 chamber
+  bnode 116666 -10 -90 1300 300 180 20 60 end
+  edge 0 1 0.1 0.1; edge 1 2 0.1 0.1
+  printf '\t}\n'
   field HavousCracks fissure "Scar, VallesParvus, Slopes" 2 "8, 40" "600, 3000" "15, 100" "1200, 3000" 0.5 0.25 0.5 150
+  field HavousIceKarst karst "Highlands, Mountains, MontesTimor" 1.5 "8, 40" "400, 1500" "15, 100" "800, 2000" 0.5 0.3 0.5 161
+  field HavousGlacierCaves fissure "Glaciers, IceFields" 1 "8, 40" "600, 3000" "15, 100" "1500, 4000" 0.5 0.25 0.5 162
   ices
+  rule Water FrozenVault "" "" 0.05
   ocean 9000 12000 7000 1040 255 "0.05, 0.13, 0.22" '\t\ttowerChance = 0.15\n\t\ttowerLength = 120\n'
   printf '}\n'; } | write MPE Havous
 
 # Mracksis, like Makemake: JWST's methane (low deuterium, and in 2025 methane gas over its surface) points to a warm
-# interior. A thin, cold, salty ocean deep under dirty ice, over hydrated rock. [Claude, revisar]
-{ head_pack MPE Mracksis MR 99 "red with tholins, like Makemake: tholin plains and methane ice on a fractured crust; deep under dirty ice a thin cold ocean, hydrated rock, a rocky core"
+# interior. A thin, cold, salty ocean deep under dirty ice, over hydrated rock. Ice caves under its tholin crust, the ice
+# stained red by them; pits and hollows where methane and nitrogen ice turned to gas (sublimation); a vault under an old
+# glacier. [Claude, revisar]
+{ head_pack MPE Mracksis MR 99 "red with tholins, like Makemake: tholin plains and methane ice on a fractured crust with ice caves under the tholins; deep under dirty ice a thin cold ocean, hydrated rock, a rocky core"
   layer TholinSediments 0 200 0.2 1.2 1 "0.60,0.30,0.18" "TholinField, Maria, LesserMare"
   layer WaterIce 0 800 0.45 0.95 0.5 "0.70,0.62,0.60" "IceFields, Glaciers" "Water:0.05"
   layer MethaneIce 0 150 0.2 0.5 0.5 "0.80,0.66,0.60" "Planitia" "LqdMethane:0.02"
@@ -579,32 +692,76 @@ shell() { # top lid iceBottom floorBottom
   layer Serpentinite 38000 48000 0.6 2.6 3 "0.36,0.44,0.36" "*" "Water:0.02"
   layer RockyCore 48000 71500 0.6 1.8 0.5 "0.44,0.42,0.40"
   printf '\t}\n'
+  bsite MracksisRedCaves "TholinField" 2
+  bnode 71500 10 30 0 0 20 20 25 skylight 7
+  bnode 71500 10 30 200 150 50 30 40
+  bnode 71500 10 30 400 350 80 80 55 chamber
+  bnode 71500 10 30 600 300 110 25 35 end
+  edge 0 1 0.5 0.15; edge 1 2 0.5 0.15; edge 2 3 0.5 0.15
+  printf '\t}\n'
+  bsite MracksisGlacierVault "Glaciers" 0
+  bnode 71500 60 -100 0 0 25 20 20 skylight 8
+  bnode 71500 60 -100 250 100 150 160 80 chamber
+  edge 0 1 0.4 0.1
+  printf '\t}\n'
+  field MracksisIceCaves karst "IceFields, Glaciers, TholinField" 2 "8, 40" "400, 1500" "15, 100" "800, 2000" 0.5 0.3 0.5 163
+  field MracksisCracks fissure "Maria, LesserMare, Planitia" 1 "8, 50" "800, 4000" "15, 120" "1500, 4000" 0.5 0.25 0.5 164
   ices
+  rule Water FrozenVault "" "" 0.05
   ocean 27000 30000 6000 1060 260 "0.06, 0.10, 0.14" '\t\tventChance = 0.1\n'
   printf '}\n'; } | write MPE Mracksis
 
-{ head_pack MPE Soden SD 30 "far and frozen, like Sedna: a red tholin skin on volatile-rich primordial ices, water ice and a rocky core"
+# Soden, like Sedna: so far out that little ever happened. One system of cracks from an old impact keeps primordial ice
+# untouched since the planets formed: a time capsule (the notes: much science for being so remote). Cracks along its
+# stripes. [Claude, revisar]
+{ head_pack MPE Soden SD 30 "far and frozen, like Sedna: a red tholin skin on volatile-rich primordial ices, cracks from an old impact keeping ice untouched since the planets formed, water ice and a rocky core"
   layer TholinSediments 0 5 0.2 1.2 0.3 "0.62,0.34,0.22"
   iceRegolith 20
   layer VolatileRichIce 20 6000 0.25 0.9 0.2 "0.66,0.62,0.62" "*" "LqdMethane:0.02;Water:0.02"
   layer WaterIce 6000 35000 0.45 0.95 0.3 "0.62,0.60,0.62" "*" "Water:0.04"
   layer RockyCore 35000 61000 0.6 1.8 0.5 "0.44,0.42,0.40"
-  foot; } | write MPE Soden
+  printf '\t}\n'
+  bsite SodenTimeCapsule "MajorCanyons" 0
+  bnode 61000 -20 50 0 0 30 20 60 skylight 7
+  bnode 61000 -20 50 300 200 100 20 80
+  bnode 61000 -20 50 500 600 160 70 80 chamber
+  bnode 61000 -20 50 300 900 220 20 60
+  bnode 61000 -20 50 700 1100 250 60 50 chamber
+  edge 0 1 0.1 0.1; edge 1 2 0.1 0.1; edge 2 3 0.1 0.1; edge 2 4 0.1 0.1
+  printf '\t}\n'
+  field SodenStripes fissure "TigerStripes" 1.5 "8, 40" "800, 4000" "15, 120" "1500, 4000" 0.5 0.2 0.5 165
+  field SodenCanyons fissure "MajorCanyons, MinorCanyons" 0.8 "8, 40" "800, 4000" "15, 120" "1500, 4000" 0.5 0.2 0.6 166
+  ices
+  printf '}\n'; } | write MPE Soden
 
-{ head_pack MPE Crokslev CK 128 "a ringed centaur: piles of rubble from its outbursts, volatile-rich ice under a dark crust, dirty ice, rock and ice at its heart"
+# Crokslev, a centaur: centaurs wake up as comets. Gas bursting out hollowed caverns and left vents; its rings are what
+# those outbursts threw off. Voids between the blocks of its rubble piles.
+{ head_pack MPE Crokslev CK 128 "a ringed centaur: caverns hollowed by gas outbursts, vents, piles of rubble from them, volatile-rich ice under a dark crust, dirty ice, rock and ice at its heart"
   layer Rubble 0 2000 0.3 1.0 0 "0.50,0.48,0.46" "Rubble, SouthernPile"
   iceRegolith 40
   layer VolatileRichIce 40 6000 0.25 0.9 0.2 "0.56,0.54,0.52" "*" "LqdMethane:0.02;Water:0.02"
   layer DirtyIce 6000 24000 0.35 1.0 0.5 "0.52,0.50,0.47" "*" "Water:0.03;LqdMethane:0.008"
   layer IceRockMix 24000 32500 0.5 1.6 0.3 "0.48,0.46,0.43"
-  foot; } | write MPE Crokslev
+  printf '\t}\n'
+  bsite CrokslevOutburstCavern "OriginCrater" 0
+  bnode 32500 30 -40 0 0 25 25 25 skylight 10
+  bnode 32500 30 -40 80 40 120 35 40
+  bnode 32500 30 -40 200 150 260 260 120 chamber
+  edge 0 1 0.5 0.15; edge 1 2 0.5 0.15
+  printf '\t}\n'
+  field CrokslevVents conduit "Fissures, OriginCrater, BigCrater" 2 "15, 40" "500, 1500" "15, 40" "1000, 3000" 0.3 0.3 0.3 167
+  field CrokslevRubble rubble "Rubble, SouthernPile" 8 "8, 40" "400, 1500" "10, 80" "500, 1200" 0.5 0.3 0.5 168
+  ices
+  rocks
+  printf '}\n'; } | write MPE Crokslev
 
-# The smallest: one rock each (too small to have layers).
+# The smallest: one rock each, and one curiosity each (the notes: nothing, or a single cavity).
 # Edas, like 433 Eros (Lucas: something like Gilly's on Edas): not a rubble pile but a shard of a stony (ordinary
 # chondrite) parent, never melted, cracked through by impacts. Under its dust, rock fractured down to some hundreds of
 # metres, then whole chondrite; in it what impacts and its parent left: a sheet of impact melt broken into breccia, and
-# lumps where the chondrite's iron-nickel grains are many (chondrites have a tenth of their mass in metal). [Claude, revisar]
-{ head_pack MPE Edas ED 227 "a shard of stony rock like 433 Eros: dust over cracked chondrite, blocks of impact melt and metal in it"
+# lumps where the chondrite's iron-nickel grains are many (chondrites have a tenth of their mass in metal). Its curiosity:
+# a gap left between blocks when the impact that made its polar crater shook it. [Claude, revisar]
+{ head_pack MPE Edas ED 227 "a shard of stony rock like 433 Eros: dust over cracked chondrite, blocks of impact melt and metal in it, a gap under its polar crater"
   regolith 20
   layer FracturedChondrite 20 600 0.6 2.4 0.3 "0.58,0.52,0.42"
   layer Chondrite 600 2000 0.75 3.2 0.3 "0.54,0.48,0.40"
@@ -612,13 +769,20 @@ shell() { # top lid iceBottom floorBottom
   inclusion EdasMeltBreccia 15 60 700 320 0.35 0.8 3.0 "0.36,0.33,0.30"
   inclusion EdasMetalClast1 -25 -40 1100 180 0.3 0.85 5.5 "0.62,0.58,0.50" "Ore:0.06;MetallicOre:0.05"
   inclusion EdasMetalClast2 40 150 900 140 0.3 0.85 5.5 "0.62,0.58,0.50" "Ore:0.06;MetallicOre:0.05"
+  bsite EdasShockGap "PolarCrater" 0
+  bnode 2000 80 0 0 0 15 20 10 skylight 5
+  bnode 2000 80 0 40 20 40 40 25 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  rocks
   printf '}\n'; } | write MPE Edas
 
 # The small irregular moons past Neidon, like Pluto's Nix and Hydra (Lucas: irregular layers with tholins and other strange
 # things, as New Horizons saw on Nix): crystalline water ice with ammonia hydrates, a red stain round a crater, and inside
 # what a shard of a collision or a captured comet keeps: primordial ice full of gas, pockets of carbon monoxide ice, lumps
-# of organics, veins of ammonia. Their layers follow their shapes in the layer map. [Claude, revisar]
-{ head_pack MPE Kal KL 102 "a lumpy shard of Havous's icy mantle, like Nix: ring frost on its peaks, a red stain over its lowlands, crystalline ice with ammonia, odd pockets inside"
+# of organics, veins of ammonia. Their layers follow their shapes in the layer map. Each has one hollow: where a pocket of
+# carbon monoxide ice turned to gas, a crevice in a contact neck, a grotto of frost. [Claude, revisar]
+{ head_pack MPE Kal KL 102 "a lumpy shard of Havous's icy mantle, like Nix: ring frost on its peaks, a red stain over its lowlands, crystalline ice with ammonia, odd pockets inside, a hollow where one turned to gas"
   layer RingDust 0 20 0.15 0.6 0 "0.86,0.86,0.88" "Peaks" "Water:0.02"
   layer TholinStain 0 25 0.2 1.1 0 "0.66,0.42,0.32" "Lowlands"
   layer CrystallineIce 0 700 0.5 0.95 0 "0.82,0.85,0.88" "*" "Water:0.04;Ammonia:0.01"
@@ -628,9 +792,15 @@ shell() { # top lid iceBottom floorBottom
   inclusion OrganicNodule 20 40 900 260 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
   inclusion CarbonMonoxideIce -35 -120 1400 300 0.5 0.1 1.0 "0.78,0.80,0.84"
   inclusion AmmoniaHydrateVein 5 160 500 200 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  bsite KalHollow "Lowlands" 0
+  bnode 3000 -10 30 0 0 15 20 10 skylight 5
+  bnode 3000 -10 30 50 30 50 50 30 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  ices
   printf '}\n'; } | write MPE Kal
 
-{ head_pack MPE KiKi KK 102 "a captured ex-comet of two lobes, like Arrokoth: a red tholin skin, primordial ice full of trapped gas, icy pebbles, a sintered neck where the lobes met"
+{ head_pack MPE KiKi KK 102 "a captured ex-comet of two lobes, like Arrokoth: a red tholin skin, primordial ice full of trapped gas, icy pebbles, a sintered neck where the lobes met with a crevice in it"
   layer TholinStain 0 15 0.2 1.1 0 "0.56,0.34,0.24"
   layer SinteredNeckIce 15 2500 0.55 0.9 0 "0.66,0.62,0.58" "ContactPoint" "Water:0.03"
   layer AmorphousIce 15 1500 0.25 0.6 0 "0.60,0.56,0.54" "*" "Water:0.03;LqdMethane:0.01" "LqdMethane:0.15"
@@ -638,18 +808,31 @@ shell() { # top lid iceBottom floorBottom
   printf '\t}\n'
   inclusion CarbonMonoxideIce 10 80 1200 350 0.5 0.1 1.0 "0.78,0.80,0.84"
   inclusion OrganicNodule -20 -60 2600 400 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
+  bsite KiKiNeckCrevice "ContactPoint" 0
+  bnode 5320 0 0 0 0 15 20 25 skylight 5
+  bnode 5320 0 0 60 20 50 20 30
+  bnode 5320 0 0 120 30 80 40 25 chamber
+  edge 0 1 0.2 0.2; edge 1 2 0.2 0.2
+  printf '\t}\n'
+  ices
   printf '}\n'; } | write MPE KiKi
 
-{ head_pack MPE Flake FL 99 "a tiny moon bright as new snow, like Hydra: a powder of fresh frost, crystalline ice with ammonia, red tholin grains from Mracksis in its cracks, icy rubble inside"
+{ head_pack MPE Flake FL 99 "a tiny moon bright as new snow, like Hydra: a powder of fresh frost, crystalline ice with ammonia, red tholin grains from Mracksis in its cracks, icy rubble inside, a grotto of frost"
   layer TholinStain 0 300 0.2 1.1 0 "0.62,0.36,0.24" "Cracks"
   layer PowderFrost 0 40 0.05 0.3 0 "0.93,0.95,0.97" "Ice, Poles"
   layer CrystallineIce 0 900 0.5 0.95 0 "0.84,0.86,0.90" "*" "Water:0.04;Ammonia:0.01"
   layer IcyRubble 900 2000 0.3 0.8 0 "0.66,0.66,0.68" "*" "Water:0.03"
   printf '\t}\n'
   inclusion AmmoniaHydrateVein 0 0 600 250 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  bsite FlakeFrostGrotto "Cracks" 0
+  bnode 2000 20 60 0 0 12 20 8 skylight 5
+  bnode 2000 20 60 30 20 35 35 22 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  ices
   printf '}\n'; } | write MPE Flake
 
-{ head_pack MPE Lon LN 30 "Soden's lonely moon, like Nix: red tholins over primordial ice, a red halo round its craters, crystalline ice in its fields, strange pockets inside, a rocky heart"
+{ head_pack MPE Lon LN 30 "Soden's lonely moon, like Nix: red tholins over primordial ice, a red halo round its craters, crystalline ice in its fields, strange pockets inside, a rocky heart, a hollow under a crater"
   layer TholinSediments 0 30 0.2 1.2 0.3 "0.62,0.32,0.20" "Mounds, Cracks"
   layer TholinStain 0 120 0.2 1.1 0.3 "0.70,0.44,0.32" "Craters"
   layer CrystallineIce 0 600 0.5 0.95 0.2 "0.80,0.80,0.84" "IceFields" "Water:0.04;Ammonia:0.01"
@@ -661,11 +844,35 @@ shell() { # top lid iceBottom floorBottom
   inclusion CarbonMonoxideIce 30 -100 1500 400 0.5 0.1 1.0 "0.78,0.80,0.84"
   inclusion OrganicNodule -40 70 2200 350 0.45 0.35 1.3 "0.30,0.22,0.18" "Ore:0.01"
   inclusion AmmoniaHydrateVein 10 10 800 300 0.6 0.35 0.95 "0.74,0.72,0.66" "Water:0.03;Ammonia:0.04"
+  bsite LonRedHollow "Craters" 0
+  bnode 5000 30 -100 0 0 20 20 12 skylight 6
+  bnode 5000 30 -100 60 30 60 60 35 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  ices
   printf '}\n'; } | write MPE Lon
 
-for small in "Geito GT 86 Rubble" "LintMikey LM 148 Rubble"; do
-  read -r body prefix temp rock <<<"$small"
-  { head_pack MPE "$body" "$prefix" "$temp" "a body too small for layers: $( [ "$rock" = Rubble ] && echo "a rubble pile" || echo "a lump of dirty ice")"
-    if [ "$rock" = Rubble ]; then layer Rubble 0 30000 0.3 1.2 0 "0.56,0.54,0.52"; else layer DirtyIce 0 30000 0.35 1.0 0.5 "0.60,0.58,0.55" "*" "Water:0.03"; fi
-    foot; } | write MPE "$body"
-done
+# The two comets, Geito and Lint-Mikey (the notes: sublimation pits and small cavities): too small for layers, a rubble
+# pile each; a pit where ice turned to gas, a small cavity under it, and on Geito a few gaps between its blocks.
+{ head_pack MPE Geito GT 86 "a comet too small for layers: a rubble pile, a pit where its ice turned to gas, gaps between its blocks"
+  layer Rubble 0 30000 0.3 1.2 0 "0.56,0.54,0.52"
+  printf '\t}\n'
+  bsite GeitoSublimationPit "Highlands" 0
+  bnode 1000 30 0 0 0 10 20 8 skylight 5
+  bnode 1000 30 0 25 15 30 30 18 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  field GeitoGaps rubble "Lowlands, Midlands, Highlands" 2000 "6, 20" "400, 800" "5, 30" "500, 800" 0.5 0.3 0.5 169
+  rocks
+  printf '}\n'; } | write MPE Geito
+
+{ head_pack MPE LintMikey LM 148 "a comet too small for layers: a rubble pile, a pit where its ice turned to gas"
+  layer Rubble 0 30000 0.3 1.2 0 "0.56,0.54,0.52"
+  printf '\t}\n'
+  bsite LintMikeyPit "Midlands" 0
+  bnode 550 0 0 0 0 8 20 6 skylight 5
+  bnode 550 0 0 15 10 22 22 14 chamber
+  edge 0 1 0.6 0.2
+  printf '\t}\n'
+  rocks
+  printf '}\n'; } | write MPE LintMikey
