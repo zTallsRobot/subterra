@@ -216,6 +216,11 @@ PART 7 - Other planet packs, contracts, impacts                        [PLANNED]
             and reputation in career; named sites double), each radar find (a hint 0.3, a sure find 1, the n-th on a
             world 1/(1+n/5)). Amounts [Claude, revisar].
   [PLANNED] Achievements.
+  [DONE 2026-12-04, untested in game] Drilling into AsteroidalDetail's asteroids (AD 0.1.63 InteriorApi, read by
+            reflection): the core drill resting on one bores to its centre through the layers AD works out (by size
+            and type; crust, mantle and core only in classes J and K), a core sample per layer, caves in classes I-K
+            (nearest one shown once the inside is sounded with the seismic accelerometer; reaching one or the centre
+            pays once). Charges and blasts not on asteroids; caves cannot be entered. [Claude, revisar]
   [DONE, by AsteroidalDetail] Craters from impacts (asteroids, crashed ships): not built here.
   [PLANNED] Destruction with explosives (craters), using the same persistent rock edits as tunnels. Last, after the
             other parts. [Claude, revisar]

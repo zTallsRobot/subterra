@@ -19,7 +19,7 @@ namespace Subterra
         public static readonly string[] Topics =
         {
             "Start", "Caves", "Worlds", "Underground", "Layers", "LayerMap", "Geology", "Radar", "Scansat", "Drilling",
-            "Digging", "Explosives", "Winch", "Water", "Science", "Compat", "Settings",
+            "Digging", "Explosives", "Winch", "Water", "Science", "Asteroids", "Compat", "Settings",
         };
 
         private const float TextWidth = 600f, Height = 560f;

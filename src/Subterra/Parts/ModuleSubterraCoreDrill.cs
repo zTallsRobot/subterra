@@ -129,6 +129,12 @@ namespace Subterra
                 return;
             }
 
+            if (OnAsteroid)
+            {
+                TakeAsteroidSample();
+                return;
+            }
+
             if (!BodyRegistry.Instance.TryGet(vessel.mainBody, out BodyRuntime runtime) || depth < 0 || Layer == null)
             {
                 ScreenMessages.PostScreenMessage(Localizer.Format("#Subterra_Drill_NoLayer"), 4f);
@@ -194,11 +200,26 @@ namespace Subterra
 
         /// <summary>Loads the hole with explosive (charges per layer, none across caves, stemming on top) and leaves it armed.</summary>
         [KSPEvent(guiActive = true, guiName = "#Subterra_Profile_Show")]
-        public void ShowProfile() => ProfileWindow.Toggle(this);
+        public void ShowProfile()
+        {
+            if (OnAsteroid)
+            {
+                ScreenMessages.PostScreenMessage(Localizer.Format("#Subterra_Drill_AsteroidNoBlast"), 4f);
+                return;
+            }
+
+            ProfileWindow.Toggle(this);
+        }
 
         [KSPEvent(guiActive = true, guiName = "#Subterra_Drill_Load")]
         public void LoadCharges()
         {
+            if (OnAsteroid)
+            {
+                ScreenMessages.PostScreenMessage(Localizer.Format("#Subterra_Drill_AsteroidNoBlast"), 4f);
+                return;
+            }
+
             if (sideways)
             {
                 LoadRound();
@@ -470,6 +491,12 @@ namespace Subterra
         private void Drill(double dt)
         {
             working = false;
+            // On an AsteroidalDetail asteroid (it may be in orbit round a world with layers of its own): its inside, not the world's.
+            if (DrillAsteroid(dt))
+            {
+                return;
+            }
+
             if (!BodyRegistry.Instance.TryGet(vessel.mainBody, out BodyRuntime runtime))
             {
                 uiStatus = Localizer.Format("#Subterra_Drill_NoStrata");
