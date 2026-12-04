@@ -40,6 +40,12 @@ namespace Subterra.Core.Model
         /// <summary>Radar attenuation in dB/m at 60 MHz; null = deduced from the density.</summary>
         public double? Attenuation { get; set; }
 
+        /// <summary>When it formed, millions of years ago: the oldest and the youngest (cfg <c>ageOld</c>, <c>ageYoung</c>); null = told by
+        /// <see cref="Environment.GeologicTime.AgeOf"/> from its name and its world.</summary>
+        public double? AgeOldMyr { get; set; }
+
+        public double? AgeYoungMyr { get; set; }
+
         /// <summary>Kind of rock it looks like (its texture: basalt, granite, ice...); null = guessed from <see cref="Name"/>.</summary>
         public string Texture { get; set; }
 

@@ -24,14 +24,22 @@ namespace Subterra
         private ApplicationLauncherButton button;
         private CelestialBody shown;
         private readonly List<Band> bands = new List<Band>();
-        private Rect keyRect = new Rect(Screen.width - 560, 120, 520, 10);
+        private const float KeyWidth = 620;
+        private Rect keyRect = new Rect(Screen.width - KeyWidth - 40, 120, KeyWidth, 10);
         private static readonly Dictionary<Color, Texture2D> Swatches = new Dictionary<Color, Texture2D>();
+
+        // The world's geologic time, opened from the key (worlds Subterra runs on; not the gas giants' layers).
+        private GeologyWindow geology;
+        private bool hasGeology;
 
         private sealed class Band
         {
             public string Name;
             public double Top, Bottom;
             public double? Temperature;
+
+            /// <summary>When it formed (worlds Subterra runs on).</summary>
+            public Core.Environment.LayerAge? Age;
 
             /// <summary>The ocean under the ice or rock (drawn from the ocean's own shells).</summary>
             public bool IsOcean;
@@ -420,6 +428,8 @@ namespace Subterra
             glass.Clear();
             hiddenBands.Clear();
             spheresDirty = true;
+            hasGeology = runtime != null;
+            var geologyRows = new List<GeologyWindow.Row>();
             foreach (LayerSpec layer in layerStrata.Column(null))
             {
                 float[] t = layer.Tint ?? new[] { 0.5f, 0.5f, 0.5f };
@@ -429,6 +439,7 @@ namespace Subterra
                     Name = string.IsNullOrEmpty(layer.DisplayName) ? layer.Name : Localizer.Format(layer.DisplayName),
                     Top = layer.Top,
                     Bottom = bottom,
+                    Age = hasGeology ? Core.Environment.GeologicTime.AgeOf(layer, body.bodyName) : (Core.Environment.LayerAge?)null,
                     Temperature = layerGeotherm.Temperature((layer.Top + bottom) * 0.5, null),
                     Colour = new Color(Mathf.Clamp01(t[0] * 1.5f), Mathf.Clamp01(t[1] * 1.5f), Mathf.Clamp01(t[2] * 1.5f), 1f),
                 });
@@ -454,6 +465,28 @@ namespace Subterra
                 ocean = layerOcean;
                 bands.Add(new Band { Name = Localizer.Format("#Subterra_Layer_Ocean"), IsOcean = true, Top = top, Bottom = bottom, Temperature = layerOcean.Spec.Temperature, Colour = new Color(0.15f, 0.45f, 0.95f, 1f) });
             }
+
+            // The geologic time window's bars: the layers shallow to deep, then the blocks.
+            if (hasGeology)
+            {
+                var sorted = new List<Band>(bands);
+                sorted.Sort((a, b) => a.Top.CompareTo(b.Top));
+                foreach (Band b in sorted)
+                {
+                    if (b.Age.HasValue)
+                    {
+                        geologyRows.Add(new GeologyWindow.Row { Name = b.Name, Colour = b.Colour, Age = b.Age.Value });
+                    }
+                }
+
+                foreach (Block k in blocks)
+                {
+                    geologyRows.Add(new GeologyWindow.Row { Name = k.Name, Colour = k.Colour, Age = Core.Environment.GeologicTime.AgeOf(k.Spec.Layer, body.bodyName) });
+                }
+            }
+
+            geology = geology ?? new GeologyWindow(GetInstanceID() + 1);
+            geology.Set(hasGeology ? body.bodyName : null, body.displayName.LocalizeRemoveGender(), geologyRows);
 
             // Shallowest first, in the key and the labels (Lucas: the ocean came last, after the core).
             bands.Sort((a, b) => a.Top != b.Top ? a.Top.CompareTo(b.Top) : a.IsOcean.CompareTo(b.IsOcean));
@@ -1320,9 +1353,10 @@ namespace Subterra
                 GUI.Label(rect, b.Name, style);
             }
 
-            keyRect.width = 520;
+            keyRect.width = KeyWidth;
             keyRect.height = KeyTop + (bands.Count + blocks.Count) * KeyRow + 4 + OptionRows * KeyRow + 44;
             keyRect = GUI.Window(GetInstanceID(), keyRect, Key, Localizer.Format("#Subterra_LayerMap_Title", shown.displayName.LocalizeRemoveGender()));
+            geology?.OnGUI();
         }
 
         private Transform NearerFace(Camera cam)
@@ -1368,7 +1402,7 @@ namespace Subterra
 
                 GUI.DrawTexture(new Rect(10, y + 3, 18, 14), Swatch(b.Colour), ScaleMode.StretchToFill);
                 if (GUI.Button(new Rect(34, y, keyRect.width - 200, KeyRow),
-                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? ", " + Kelvin(b.Temperature.Value) : "")}"), GUI.skin.label) && !hiddenRow)
+                    Invariant($"{b.Name}: {Km(b.Top)}–{Km(b.Bottom)}{(b.Temperature.HasValue ? ", " + Kelvin(b.Temperature.Value) : "")}{(b.Age.HasValue ? ", " + GeologyText.Short(b.Age.Value) : "")}"), GUI.skin.label) && !hiddenRow)
                 {
                     SetPeel(i);
                 }
@@ -1395,7 +1429,8 @@ namespace Subterra
                 float y = KeyTop + (bands.Count + i) * KeyRow;
                 GUI.DrawTexture(new Rect(10, y + 3, 18, 14), Swatch(k.Colour), ScaleMode.StretchToFill);
                 GUI.Label(new Rect(34, y, keyRect.width - 42, KeyRow), Localizer.Format("#Subterra_LayerMap_Block", k.Name,
-                    Km(k.Spec.Depth), Km(2 * k.Spec.Radius), k.Spec.Lat.ToString("F0"), k.Spec.Lon.ToString("F0")));
+                    Km(k.Spec.Depth), Km(2 * k.Spec.Radius), k.Spec.Lat.ToString("F0"), k.Spec.Lon.ToString("F0"))
+                    + (hasGeology ? ", " + GeologyText.Short(Core.Environment.GeologicTime.AgeOf(k.Spec.Layer, shown.bodyName)) : ""));
             }
 
             // The options: the cut turning with the camera, solid spheres, the peeled layer whole.
@@ -1413,7 +1448,13 @@ namespace Subterra
                 Recut();
             }
 
-            bool whole = GUI.Toggle(new Rect(10, oy + KeyRow, keyRect.width - 20, KeyRow), wholePeel, Localizer.Format("#Subterra_LayerMap_WholePeel"));
+            if (hasGeology && geology != null
+                && GUI.Button(new Rect(keyRect.width - 150, oy + KeyRow, 140, KeyRow), Localizer.Format("#Subterra_Geo_Open")))
+            {
+                geology.Open = !geology.Open;
+            }
+
+            bool whole = GUI.Toggle(new Rect(10, oy + KeyRow, keyRect.width - (hasGeology ? 170 : 20), KeyRow), wholePeel, Localizer.Format("#Subterra_LayerMap_WholePeel"));
             if (whole != wholePeel)
             {
                 wholePeel = whole;
@@ -1440,7 +1481,7 @@ namespace Subterra
         // A temperature for the key: millions of kelvin as such (the Sun's core: 15.7 million K, not 15700000 K).
         private static string Kelvin(double k) => k >= 1e6 ? Invariant($"{k / 1e6:0.#} MK") : Invariant($"{k:F0} K");
 
-        private static Texture2D Swatch(Color c)
+        internal static Texture2D Swatch(Color c)
         {
             if (!Swatches.TryGetValue(c, out Texture2D t) || t == null)
             {

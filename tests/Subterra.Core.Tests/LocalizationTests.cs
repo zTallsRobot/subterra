@@ -95,6 +95,21 @@ namespace Subterra.Core.Tests
         }
 
         [Fact]
+        public void EveryGeologicSpanAndUnitHasAName()
+        {
+            HashSet<string> en = Keys("en-us");
+            foreach (string key in Subterra.Core.Environment.GeologicTime.AllKeys)
+            {
+                Assert.Contains("#Subterra_Geo_" + key, en);
+            }
+
+            foreach (string unit in Subterra.Core.Environment.GeologicTime.Units)
+            {
+                Assert.Contains("#Subterra_Geo_Unit_" + unit, en);
+            }
+        }
+
+        [Fact]
         public void EveryZoneHasABiomeName()
         {
             HashSet<string> en = Keys("en-us");

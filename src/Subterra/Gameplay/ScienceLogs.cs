@@ -321,7 +321,7 @@ namespace Subterra
 
             // Lucas: more information, easier to read. A heading, the measurements as a list (where the layer lies, how hard
             // and dense, how hot at its top and bottom, the weight of the rock over its middle, how fast a drill gets through
-            // it, what it holds), then what the core shows.
+            // it, what it holds, when it formed and what geologic unit it is), then what the core shows.
             string shown = string.IsNullOrEmpty(layer.DisplayName) ? layer.Name : Localizer.Format(layer.DisplayName);
             string biome = layer.Where.Count > 0 && layer.Where[0] != "*" ? layer.Where[0] : null;
             double? top = runtime.Geotherm.Temperature(layer.Top, biome), bottom = runtime.Geotherm.Temperature(Math.Min(layer.Bottom, body.Radius), biome);
@@ -339,6 +339,8 @@ namespace Subterra
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Heat", top.HasValue ? N(top.Value) : "-", bottom.HasValue ? N(bottom.Value) : "-"));
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Weight", N(weight, "0.#")));
             text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Holds", holds));
+            Subterra.Core.Environment.LayerAge age = Subterra.Core.Environment.GeologicTime.AgeOf(layer, body.bodyName);
+            text.Append("\n  • ").Append(Localizer.Format("#Subterra_Log_Core_Age", GeologyText.Span(age), GeologyText.Intervals(body.bodyName, age), GeologyText.Unit(age.Unit)));
             text.Append("\n\n").Append(Localizer.Format("#Subterra_Log_Meaning")).Append('\n').Append(meaning);
             return text.ToString();
         }

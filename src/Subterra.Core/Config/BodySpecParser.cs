@@ -251,6 +251,13 @@ namespace Subterra.Core.Config
                 layer.Tint = r.Colour(tint, "tint") ?? layer.Tint;
             }
 
+            // Lucas: geologic units and time scales. Its age, millions of years ago, if the cfg gives it.
+            if (node.GetValue("ageOld") != null)
+            {
+                layer.AgeOldMyr = Math.Max(0, r.Double(node, "ageOld", 0));
+                layer.AgeYoungMyr = Math.Max(0, Math.Min(layer.AgeOldMyr.Value, r.Double(node, "ageYoung", 0)));
+            }
+
             foreach (CfgNode y in node.GetNodes("YIELD"))
             {
                 string resource = y.GetValue("resource")?.Trim();
