@@ -731,7 +731,7 @@ namespace Subterra
                 emptyMesh = new Mesh { name = "SubterraLayerMapEmpty" };
             }
 
-            planetFilter.sharedMesh = peel >= 0 ? emptyMesh : cutMesh;
+            planetFilter.sharedMesh = peel >= 0 || SurfaceSphereShown(body) ? emptyMesh : cutMesh;
             if (oldCut != null)
             {
                 Destroy(oldCut);
@@ -793,6 +793,25 @@ namespace Subterra
         private static bool wholePeel;
 
         private const int SphereLat = 45, SphereLon = 90;
+
+        /// <summary>A layer whose top lies this share of the radius or less under the ground counts as the surface.</summary>
+        private const double SurfaceShare = 0.005;
+
+        // A sphere ticked on the outermost layer (or one just under the ground) lies on the planet's own surface: the two
+        // fought over every pixel, the texture showing through in patches (Lucas: the outer layer overlapped the texture).
+        // The sphere takes the surface's place: the planet's mesh is not drawn while it shows.
+        private bool SurfaceSphereShown(CelestialBody body)
+        {
+            foreach (int i in glass)
+            {
+                if (i < bands.Count && !hiddenBands.Contains(i) && !bands[i].IsOcean && bands[i].Top <= body.Radius * SurfaceShare)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         // The peeled sphere follows the cut (made anew as it turns); the ticked ones go all round and are made again only when
         // the choice changes.
