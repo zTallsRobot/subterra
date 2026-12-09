@@ -14,7 +14,8 @@ namespace Subterra
     internal static class AsteroidInterior
     {
         private static bool searched;
-        private static MethodInfo touching, resting, layers, caveOnHole, nearestCave, cavesKnown, caveReached, radius, kind;
+        private static MethodInfo touching, resting, layers, caveOnHole, nearestCave, cavesKnown, caveReached, radius, kind, hole;
+        private static readonly Dictionary<string, List<LayerSpec>> Holes = new Dictionary<string, List<LayerSpec>>();
         private static readonly Dictionary<string, List<LayerSpec>> Layers = new Dictionary<string, List<LayerSpec>>();
 
         /// <summary>Whether AD (with its interior API, version 1 or later) is installed.</summary>
@@ -60,6 +61,8 @@ namespace Subterra
                     caveReached = api.GetMethod("CaveReached");
                     radius = api.GetMethod("Radius");
                     kind = api.GetMethod("Kind");
+                    // Version 2 (AD 0.1.66): the hole's own layers - a contact binary's lobes, veins.
+                    hole = api.GetMethod("Hole");
                     Log.Info("AsteroidalDetail found: the core drill can bore into its asteroids");
                     return;
                 }
@@ -157,6 +160,64 @@ namespace Subterra
                 Layers[key] = list;
             }
 
+            return list;
+        }
+
+        /// <summary>
+        /// What a hole from <paramref name="point"/> to the centre goes through (AD 0.1.66 and later): a contact binary's lobe
+        /// layers and veins, each vein with its resource in <see cref="LayerSpec.Yields"/> (share of its rock). Falls back to
+        /// <see cref="LayersOf"/> with an older AD. Cached per hole (<paramref name="holeId"/>).
+        /// </summary>
+        public static List<LayerSpec> HoleOf(string key, string holeId, double[] point)
+        {
+            if (hole == null || !Available)
+            {
+                return LayersOf(key);
+            }
+
+            if (Holes.TryGetValue(holeId, out List<LayerSpec> list))
+            {
+                return list;
+            }
+
+            list = new List<LayerSpec>();
+            object[] args = { key, point, null, null, null, null, null, null, null, null };
+            if ((bool)hole.Invoke(null, args))
+            {
+                var names = (string[])args[2];
+                var titles = (string[])args[3];
+                var tops = (double[])args[4];
+                var bottoms = (double[])args[5];
+                var hardness = (double[])args[6];
+                var density = (double[])args[7];
+                var resources = (string[])args[8];
+                var richness = (double[])args[9];
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var layer = new LayerSpec
+                    {
+                        Name = names[i],
+                        DisplayName = titles[i],
+                        Top = tops[i],
+                        Bottom = bottoms[i],
+                        Hardness = hardness[i],
+                        Density = density[i],
+                    };
+                    if (!string.IsNullOrEmpty(resources[i]) && richness[i] > 0)
+                    {
+                        layer.Yields[resources[i]] = richness[i];
+                    }
+
+                    list.Add(layer);
+                }
+            }
+
+            if (list.Count == 0)
+            {
+                return LayersOf(key);
+            }
+
+            Holes[holeId] = list;
             return list;
         }
 

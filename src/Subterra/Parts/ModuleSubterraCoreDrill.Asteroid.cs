@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using KSP.Localization;
 using Subterra.Core.Excavation;
 using Subterra.Core.Model;
@@ -51,8 +52,7 @@ namespace Subterra
                 return false;
             }
 
-            List<LayerSpec> layers = AsteroidInterior.LayersOf(key);
-            if (layers.Count == 0)
+            if (AsteroidInterior.LayersOf(key).Count == 0)
             {
                 return false;
             }
@@ -79,6 +79,8 @@ namespace Subterra
             }
 
             assisting = false;
+            // The hole's own layers (AD 0.1.66): a contact binary's lobes, and veins it crosses.
+            List<LayerSpec> layers = AsteroidInterior.HoleOf(key, $"{holeBody}@{holeLat:F5},{holeLon:F5}", point);
             Func<double, LayerSpec> layerAt = d => AsteroidInterior.LayerAt(layers, d);
             double limit = maxDepth > 0 ? Math.Min(maxDepth, surface) : surface;
             ShowNearestCave(key, point);
@@ -100,6 +102,7 @@ namespace Subterra
             Borehole.Progress p = Borehole.Advance(depth, dt * Settings.Current.DigSpeed, baseRate, 0, limit, null, null, null, layerAt);
             depth = p.Depth;
             CheckAsteroidCave(key, point, before, depth);
+            CutVeins(layers, before, depth);
             if (depth >= surface - 0.5)
             {
                 AsteroidCentre(key);
@@ -143,6 +146,55 @@ namespace Subterra
 
             Log.Info($"Core drill broke into cave {id} of asteroid {key} at {entersAt:F0} m");
             ScreenMessages.PostScreenMessage(text, 8f, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        /// <summary>The radius (m) of the core the drill cuts: what it brings up from a vein. [Claude, revisar]</summary>
+        private const double CoreRadius = 0.1;
+
+        private static readonly HashSet<string> MissingResources = new HashSet<string>();
+
+        // Veins the bit cut through between two depths: a message when it enters one, and the vein's resource from the
+        // rock it cut (core volume x the vein's density x its share of that resource) into the craft's tanks.
+        private void CutVeins(List<LayerSpec> layers, double from, double to)
+        {
+            if (!(to > from))
+            {
+                return;
+            }
+
+            foreach (LayerSpec layer in layers)
+            {
+                if (layer.Yields.Count == 0 || layer.Bottom <= from || layer.Top >= to)
+                {
+                    continue;
+                }
+
+                if (layer.Top > from - 1e-6 && layer.Top <= to && layer.Top > 0.01)
+                {
+                    string first = layer.Yields.Keys.First();
+                    PartResourceDefinition known = PartResourceLibrary.Instance.GetDefinition(first);
+                    ScreenMessages.PostScreenMessage(Localizer.Format("#Subterra_Drill_AsteroidVein", holeName, layer.DisplayName, known != null ? known.displayName : first, layer.Top.ToString("F1")), 6f, ScreenMessageStyle.UPPER_CENTER);
+                    Log.Info($"Core drill entered {layer.Name} in asteroid {holeName} at {layer.Top:F1} m");
+                }
+
+                double cut = Math.Min(to, layer.Bottom) - Math.Max(from, layer.Top);
+                double kg = cut * Math.PI * CoreRadius * CoreRadius * layer.Density * 1000;
+                foreach (KeyValuePair<string, double> y in layer.Yields)
+                {
+                    PartResourceDefinition def = PartResourceLibrary.Instance.GetDefinition(y.Key);
+                    if (def == null || def.density <= 0)
+                    {
+                        if (MissingResources.Add(y.Key))
+                        {
+                            Log.Info($"Core drill: vein resource {y.Key} is not installed; nothing collected");
+                        }
+
+                        continue;
+                    }
+
+                    part.RequestResource(def.id, -kg * y.Value / (def.density * 1000.0));
+                }
+            }
         }
 
         // The centre of an asteroid, reached by digging: once per asteroid.
