@@ -226,6 +226,20 @@ namespace Subterra
 
             HideOthers();
 
+            // The planet's surface as the cut wants it, every frame (Lucas: peeled down to the core, the cut surface still
+            // showed round it, Kerbin and Bop). Something else (Kopernicus loading the body's scaled mesh on demand) can
+            // put the planet's own mesh back between two recuts; then the whole planet, or its old cut, shows again.
+            Mesh wanted = peel >= 0 || SurfaceSphereShown(shown) ? emptyMesh : cutMesh;
+            if (planetFilter != null && wanted != null && planetFilter.sharedMesh != wanted)
+            {
+                if (loggedHidden.Add("surface/" + shown.bodyName))
+                {
+                    Log.Info($"Layer map: {shown.bodyName}'s surface mesh was swapped back to '{(planetFilter.sharedMesh != null ? planetFilter.sharedMesh.name : "none")}'; set again");
+                }
+
+                planetFilter.sharedMesh = wanted;
+            }
+
             // The cut turns smoothly to face the camera as it goes round the planet (it used to stay put and jump a quarter
             // turn once the camera was 50 degrees off); switched off, it stays put.
             if (Follow)
@@ -315,6 +329,7 @@ namespace Subterra
                 return;
             }
 
+            HideOverlay();
             var renderers = new List<Renderer>(shown.scaledBody.GetComponentsInChildren<Renderer>());
             // The atmosphere's sphere is not under the scaled body (Lucas: the striped bands were its shader seen from inside).
             if (shown.afg != null)
@@ -364,6 +379,56 @@ namespace Subterra
         private readonly HashSet<string> loggedHidden = new HashSet<string>();
         private float nextNearby;
 
+        // The planet's own map overlay (Lucas, again: "el bug arcoiris" still showed after the spheres round the planet were
+        // hidden). KSP's resource overlay and SCANsat's planet overlay are not spheres of their own: both hand a texture to
+        // CelestialBody.SetResourceMap, and the planet's scaled material draws it (_ResourceMap; Kopernicus copies it over
+        // each time it changes). Its scanned swaths along the satellites' ground tracks, in the overlay's heat colours, showed
+        // on the part of the planet's surface left round the cut. Blanked every frame while the cutaway shows (SCANsat may
+        // hand over a new texture at any time), and the body's current one put back after. [Claude, revisar]
+        private static readonly int ResourceMapId = Shader.PropertyToID("_ResourceMap");
+        private Material overlayMaterial;
+        private CelestialBody overlayBody;
+
+        private void HideOverlay()
+        {
+            Renderer planet = shown.scaledBody.GetComponent<Renderer>();
+            Material m = planet != null ? planet.sharedMaterial : null;
+            if (m == null || !m.HasProperty(ResourceMapId))
+            {
+                return;
+            }
+
+            Texture t = m.GetTexture(ResourceMapId);
+            if (t == null || t == Texture2D.blackTexture)
+            {
+                return;
+            }
+
+            if (overlayMaterial != null && overlayMaterial != m)
+            {
+                ShowOverlay();
+            }
+
+            overlayMaterial = m;
+            overlayBody = shown;
+            m.SetTexture(ResourceMapId, Texture2D.blackTexture);
+            if (loggedHidden.Add("overlay/" + shown.bodyName))
+            {
+                Log.Info($"Layer map: hid the map overlay painted on {shown.bodyName} ({t.name} {t.width}x{t.height}, KSP's resource overlay or SCANsat's)");
+            }
+        }
+
+        private void ShowOverlay()
+        {
+            if (overlayMaterial != null && overlayMaterial.GetTexture(ResourceMapId) == Texture2D.blackTexture)
+            {
+                overlayMaterial.SetTexture(ResourceMapId, overlayBody != null ? overlayBody.ResourceMap : null);
+            }
+
+            overlayMaterial = null;
+            overlayBody = null;
+        }
+
         private void ShowOthers()
         {
             foreach (Renderer r in othersHidden)
@@ -375,6 +440,7 @@ namespace Subterra
             }
 
             othersHidden.Clear();
+            ShowOverlay();
         }
 
         // The camera's longitude round the planet's axis, in the scaled body's frame (degrees).
