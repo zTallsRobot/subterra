@@ -26,7 +26,11 @@ namespace Subterra
 
         private readonly Dictionary<PartModule, float[]> original = new Dictionary<PartModule, float[]>();
         private readonly Dictionary<ModuleWheelMotor, FloatCurve> curves = new Dictionary<ModuleWheelMotor, FloatCurve>();
+        // Whose boost each part module carries now: a part that leaves a boosted craft (undocked, broken off) gets a new
+        // vessel's module, which must start from the part's own values, not the boosted ones.
+        private static readonly Dictionary<PartModule, DeepAssistModule> Owners = new Dictionary<PartModule, DeepAssistModule>();
         private float applied = 1, nextCheck;
+        private int appliedParts;
 
         public override Activation GetActivation() => Activation.LoadedVessels | Activation.FlightScene;
 
@@ -51,7 +55,9 @@ namespace Subterra
                 boost = water != null && water.AnyWet ? (float)WaterBoost : Boost(vessel.atmDensity);
             }
 
-            if (Math.Abs(boost - applied) < 0.05f * applied && original.Count > 0 == boost > 1)
+            // Again only when the boost changes, or the craft does (docked, undocked, broken). A craft with nothing to boost used
+            // to go through all its parts, and log it, every second it was deep.
+            if (Math.Abs(boost - applied) < 0.05f * applied && (boost <= 1 || vessel.parts.Count == appliedParts))
             {
                 return;
             }
@@ -75,6 +81,7 @@ namespace Subterra
         {
             Restore();
             applied = boost;
+            appliedParts = vessel.parts.Count;
             if (boost <= 1)
             {
                 return;
@@ -84,6 +91,11 @@ namespace Subterra
             {
                 foreach (PartModule m in p.Modules)
                 {
+                    if (Owners.TryGetValue(m, out DeepAssistModule owner) && owner != this)
+                    {
+                        owner.Release(m);
+                    }
+
                     switch (m)
                     {
                         case ModuleReactionWheel rw:
@@ -113,6 +125,11 @@ namespace Subterra
                             break;
                     }
                 }
+            }
+
+            foreach (PartModule m in original.Keys)
+            {
+                Owners[m] = this;
             }
 
             Log.Info($"Deep assist on {vessel.GetDisplayName()}: x{boost:F1} for {original.Count} part modules ({vessel.staticPressurekPa / 101.325:F0} atm)");
@@ -152,28 +169,8 @@ namespace Subterra
         {
             foreach (KeyValuePair<PartModule, float[]> pair in original)
             {
-                float[] v = pair.Value;
-                switch (pair.Key)
-                {
-                    case ModuleReactionWheel rw when rw != null:
-                        rw.PitchTorque = v[0];
-                        rw.YawTorque = v[1];
-                        rw.RollTorque = v[2];
-                        break;
-                    case ModuleWheelMotor motor when motor != null && curves.TryGetValue(motor, out FloatCurve c):
-                        motor.torqueCurve = c;
-                        break;
-                    case ModuleRoboticServoRotor rotor when rotor != null:
-                        rotor.maxTorque = v[0];
-                        break;
-                    case ModuleEngines engine when engine != null:
-                        engine.maxThrust = v[0];
-                        engine.maxFuelFlow = v[1];
-                        break;
-                    case ModuleResourceIntake intake when intake != null:
-                        intake.area = v[0];
-                        break;
-                }
+                PutBack(pair.Key, pair.Value);
+                Owners.Remove(pair.Key);
             }
 
             original.Clear();
@@ -181,7 +178,47 @@ namespace Subterra
             applied = 1;
         }
 
-        // Saved as they were (the persistent fields of these modules are not the ones changed, but to be safe).
+        // One part module put back and let go: another vessel's from now on.
+        private void Release(PartModule m)
+        {
+            if (original.TryGetValue(m, out float[] values))
+            {
+                PutBack(m, values);
+                original.Remove(m);
+                if (m is ModuleWheelMotor motor)
+                {
+                    curves.Remove(motor);
+                }
+            }
+
+            Owners.Remove(m);
+        }
+
+        private void PutBack(PartModule m, float[] v)
+        {
+            switch (m)
+            {
+                case ModuleReactionWheel rw when rw != null:
+                    rw.PitchTorque = v[0];
+                    rw.YawTorque = v[1];
+                    rw.RollTorque = v[2];
+                    break;
+                case ModuleWheelMotor motor when motor != null && curves.TryGetValue(motor, out FloatCurve c):
+                    motor.torqueCurve = c;
+                    break;
+                case ModuleRoboticServoRotor rotor when rotor != null:
+                    rotor.maxTorque = v[0];
+                    break;
+                case ModuleEngines engine when engine != null:
+                    engine.maxThrust = v[0];
+                    engine.maxFuelFlow = v[1];
+                    break;
+                case ModuleResourceIntake intake when intake != null:
+                    intake.area = v[0];
+                    break;
+            }
+        }
+
         /// <summary>
         /// Ambient pressure (atm) from which a rocket engine loses thrust, and at which it has none (Lucas: rocket engines must
         /// not work in the abyssal depths). Its exhaust cannot get out against air or water near its own chamber's pressure;
@@ -190,7 +227,8 @@ namespace Subterra
         /// </summary>
         public const double ChokeStartAtm = 10, ChokeFullAtm = 50;
 
-        private readonly Dictionary<ModuleEngines, float> choked = new Dictionary<ModuleEngines, float>();
+        // The flow each choked engine had. Shared by every vessel: an engine undocked while choked keeps its own value.
+        private static readonly Dictionary<ModuleEngines, float> choked = new Dictionary<ModuleEngines, float>();
         private bool chokeWarned;
 
         /// <summary>A rocket engine's share of its thrust at <paramref name="atm"/> of ambient pressure.</summary>
@@ -250,15 +288,19 @@ namespace Subterra
         private void OnDestroy()
         {
             Restore();
-            foreach (KeyValuePair<ModuleEngines, float> pair in choked)
+            // This vessel's engines (docked to another, they are that one's now), and any that are gone.
+            foreach (ModuleEngines engine in new List<ModuleEngines>(choked.Keys))
             {
-                if (pair.Key != null)
+                if (engine == null)
                 {
-                    pair.Key.multFlow = pair.Value;
+                    choked.Remove(engine);
+                }
+                else if (engine.vessel == vessel)
+                {
+                    engine.multFlow = choked[engine];
+                    choked.Remove(engine);
                 }
             }
-
-            choked.Clear();
         }
     }
 }

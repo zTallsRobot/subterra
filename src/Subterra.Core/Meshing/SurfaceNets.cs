@@ -29,6 +29,13 @@ namespace Subterra.Core.Meshing
             { 0, 4 }, { 1, 5 }, { 2, 6 }, { 3, 7 },
         };
 
+        // Work arrays kept per thread (one chunk at a time on each): new ones for every chunk were 360 KB of garbage each, and
+        // the skirts' table as much again. Whatever is read from them is written first, for this chunk.
+        [ThreadStatic] private static float[] cornerValues;
+        [ThreadStatic] private static bool[] cornerKnown;
+        [ThreadStatic] private static int[] cellVertices;
+        [ThreadStatic] private static Dictionary<long, int> edgeUses;
+
         public static MeshData Build(ISdf sdf, Vec3 origin, float cellSize, bool skirts) => Build(sdf, origin, cellSize, skirts, true);
 
         /// <summary>
@@ -37,8 +44,14 @@ namespace Subterra.Core.Meshing
         /// </summary>
         internal static MeshData Build(ISdf sdf, Vec3 origin, float cellSize, bool skirts, bool skipFarBlocks)
         {
-            var values = new float[Corners * Corners * Corners];
-            var known = skipFarBlocks ? FillFarBlocks(sdf, origin, cellSize, values) : new bool[values.Length];
+            float[] values = cornerValues ?? (cornerValues = new float[Corners * Corners * Corners]);
+            bool[] known = cornerKnown ?? (cornerKnown = new bool[Corners * Corners * Corners]);
+            Array.Clear(known, 0, known.Length);
+            if (skipFarBlocks)
+            {
+                FillFarBlocks(sdf, origin, cellSize, values, known);
+            }
+
             bool anyVoid = false, anyRock = false;
             for (int x = 0; x < Corners; x++)
             {
@@ -68,7 +81,7 @@ namespace Subterra.Core.Meshing
             }
 
             // One vertex per cell crossed by the surface: the mean of its edge crossings.
-            var cellVertex = new int[Cells * Cells * Cells];
+            int[] cellVertex = cellVertices ?? (cellVertices = new int[Cells * Cells * Cells]);
             var corner = new float[8];
             for (int x = 0; x < Cells; x++)
             {
@@ -168,10 +181,9 @@ namespace Subterra.Core.Meshing
         // centre value without being evaluated. No crossing can touch them, so the mesh is unchanged.
         // "Far" must be certain: a field that skips primitives by their bounds (IBoundedSdf) only
         // vouches for its sign up to the nearest skipped primitive, not for its full value.
-        private static bool[] FillFarBlocks(ISdf sdf, Vec3 origin, float cellSize, float[] values)
+        private static void FillFarBlocks(ISdf sdf, Vec3 origin, float cellSize, float[] values, bool[] known)
         {
             const int block = 4;
-            var known = new bool[values.Length];
             var bounded = sdf as IBoundedSdf;
             float halfDiagonal = 0.5f * block * cellSize * 1.7320508f;
             float safe = 2f * halfDiagonal + 2f * cellSize;
@@ -206,8 +218,6 @@ namespace Subterra.Core.Meshing
                     }
                 }
             }
-
-            return known;
         }
 
         // The quad (a, b, c, d) is wound for an edge whose lower end is rock; flipped when the lower end is void.
@@ -228,18 +238,28 @@ namespace Subterra.Core.Meshing
             List<Vec3> v = mesh.Vertices;
             if ((v[a] - v[c]).LengthSquared <= (v[b] - v[d]).LengthSquared)
             {
-                mesh.Triangles.AddRange(new[] { a, b, c, a, c, d });
+                Triangle(mesh, a, b, c);
+                Triangle(mesh, a, c, d);
             }
             else
             {
-                mesh.Triangles.AddRange(new[] { a, b, d, b, c, d });
+                Triangle(mesh, a, b, d);
+                Triangle(mesh, b, c, d);
             }
+        }
+
+        private static void Triangle(MeshData mesh, int a, int b, int c)
+        {
+            mesh.Triangles.Add(a);
+            mesh.Triangles.Add(b);
+            mesh.Triangles.Add(c);
         }
 
         // A strip pushed cellSize into the rock under every open (border) edge, so LOD cracks show rock-coloured skirts, not holes.
         private static void AddSkirts(MeshData mesh, float cellSize)
         {
-            var edgeUse = new Dictionary<long, int>();
+            Dictionary<long, int> edgeUse = edgeUses ?? (edgeUses = new Dictionary<long, int>());
+            edgeUse.Clear();
             List<int> tris = mesh.Triangles;
             int count = tris.Count;
             for (int i = 0; i < count; i += 3)

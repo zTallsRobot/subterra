@@ -98,6 +98,18 @@ namespace Subterra.Core.Excavation
         /// <summary>The piece as a tube primitive (round section of <see cref="Radius"/>, smooth walls), in <paramref name="frame"/>'s coordinates.</summary>
         public Primitive Piece(int index, Vec3d frame)
         {
+            float start = 0;
+            for (int k = 0; Shape == ExcavationShape.Tunnel && k < index; k++)
+            {
+                start += (Points[k + 1] - Points[k]).Length;
+            }
+
+            return Piece(index, frame, start);
+        }
+
+        // `start`: metres of tunnel before the piece.
+        private Primitive Piece(int index, Vec3d frame, float start)
+        {
             Vec3 offset = (Anchor - frame).ToVec3();
             if (Shape == ExcavationShape.Shaft)
             {
@@ -116,12 +128,6 @@ namespace Subterra.Core.Excavation
             Vec3 a = Points[index] + offset, b = Points[index + 1] + offset;
             Vec3 upA = ToBody(Points[index]).Normalized.ToVec3(), upB = ToBody(Points[index + 1]).Normalized.ToVec3();
             float d = 2 * Radius;
-            float start = 0;
-            for (int k = 0; k < index; k++)
-            {
-                start += (Points[k + 1] - Points[k]).Length;
-            }
-
             return new TubeSegment(a, b, upA, upB, d, d, d, d, 0f, ZoneKind.Excavation)
             {
                 Roughness = 0.15f,
@@ -134,10 +140,14 @@ namespace Subterra.Core.Excavation
         /// <summary>Every piece as a primitive in <paramref name="frame"/>'s coordinates.</summary>
         public List<Primitive> Pieces(Vec3d frame)
         {
+            // The length so far is carried along: summed again for each piece, a long tunnel (rebuilt at every metre dug)
+            // cost its square.
             var list = new List<Primitive>(PieceCount);
+            float start = 0;
             for (int i = 0; i < PieceCount; i++)
             {
-                list.Add(Piece(i, frame));
+                list.Add(Piece(i, frame, start));
+                start += (Points[i + 1] - Points[i]).Length;
             }
 
             return list;

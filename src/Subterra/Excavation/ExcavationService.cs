@@ -30,6 +30,18 @@ namespace Subterra
         /// <summary>Goes up whenever a hole is dug or changed (the ice ceiling patch is rebuilt to open over new holes).</summary>
         public static int Revision { get; private set; }
 
+        /// <summary>True when the body holds as many tunnel pieces as Settings allows (MaxTunnelSegments).</summary>
+        public static bool LimitReached(CelestialBody body)
+        {
+            int pieces = 0;
+            foreach (ExcavationSpec s in Specs)
+            {
+                pieces += s.Body == body.bodyName ? s.PieceCount : 0;
+            }
+
+            return pieces >= Settings.Current.MaxTunnelSegments;
+        }
+
         public static ExcavationSpec Find(string id) => Specs.Find(s => s.Id == id);
 
         /// <summary>Starts a tunnel whose floor begins at <paramref name="floor"/> (body coordinates).</summary>
@@ -170,17 +182,17 @@ namespace Subterra
 
         public static ArmedBlast FindBlast(string id) => Armed.Find(b => b.Id == id);
 
-        /// <summary>
-        /// Fires a loaded hole: a vertical shaft of the blast's radius opens along it (joining the cave it crosses,
-        /// with a new skylight at the top), and loaded parts near the top take the blast (destroyed, or heated and
-        /// pushed).
-        /// </summary>
         /// <summary>Depth (m) of a hole's top past which it counts as begun underground (see <see cref="ArmedBlast.Stacked"/>).</summary>
         public const double StackedTop = 1;
 
         /// <summary>Metres a stacked blast's shaft rises past the hole's top, into the space above, so the two join.</summary>
         public const double StackOverlap = 2;
 
+        /// <summary>
+        /// Fires a loaded hole: a vertical shaft of the blast's radius opens along it (joining the cave it crosses,
+        /// with a new skylight at the top), and loaded parts near the top take the blast (destroyed, or heated and
+        /// pushed).
+        /// </summary>
         public static void Detonate(BodyRuntime runtime, ArmedBlast blast)
         {
             Armed.Remove(blast);

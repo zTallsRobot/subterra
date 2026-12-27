@@ -37,6 +37,8 @@ namespace Subterra
         private readonly List<ChunkKey> wanted = new List<ChunkKey>();
         private readonly ConcurrentQueue<Action> fromWorkers = new ConcurrentQueue<Action>();
         private readonly Queue<Action> steps = new Queue<Action>();
+        // The chunk between its mesh step and its finish step (steps run in order: one at most). Not in the cache yet.
+        private ChunkObject building;
         private ChunkCache<ChunkObject> cache;
         private CelestialBody body;
         private BodyRuntime runtime;
@@ -143,12 +145,10 @@ namespace Subterra
                 }
             }
 
+            DropBuilding();
             foreach (Transform root in roots.Values)
             {
-                if (root != null)
-                {
-                    Destroy(root.gameObject);
-                }
+                DestroyRoot(root);
             }
 
             roots.Clear();
@@ -168,6 +168,35 @@ namespace Subterra
 
             planned = false;
         }
+
+        // A chunk whose steps were cut short: its meshes would outlive its GameObject.
+        private void DropBuilding()
+        {
+            building?.Destroy();
+            building = null;
+        }
+
+        // A network's root with the water levels laid in it (their meshes do not go with their GameObjects; the chunks' are
+        // the chunks' to destroy).
+        private static void DestroyRoot(Transform root)
+        {
+            if (root == null)
+            {
+                return;
+            }
+
+            foreach (Transform child in root)
+            {
+                if (child.name == WaterName)
+                {
+                    Destroy(child.GetComponent<MeshFilter>().sharedMesh);
+                }
+            }
+
+            Destroy(root.gameObject);
+        }
+
+        private const string WaterName = "SubterraWater";
 
         /// <summary>
         /// A network changed shape inside <paramref name="localBox"/> (a tunnel was dug or joined into it): the
@@ -207,13 +236,14 @@ namespace Subterra
                 }
             }
 
+            if (building != null && building.Key.NetworkId == id)
+            {
+                DropBuilding();
+            }
+
             if (roots.TryGetValue(id, out Transform root))
             {
-                if (root != null)
-                {
-                    Destroy(root.gameObject);
-                }
-
+                DestroyRoot(root);
                 roots.Remove(id);
             }
 
@@ -485,7 +515,7 @@ namespace Subterra
 
                     foreach (var (mesh, water) in meshes)
                     {
-                        var go = new GameObject("SubterraWater") { layer = ChunkObject.VisualLayer };
+                        var go = new GameObject(WaterName) { layer = ChunkObject.VisualLayer };
                         go.transform.SetParent(root, false);
                         go.AddComponent<MeshFilter>().sharedMesh = MeshUploader.Upload(mesh, net.Id + " water", readable: false);
                         var renderer = go.AddComponent<MeshRenderer>();
@@ -584,7 +614,7 @@ namespace Subterra
             var chunk = new ChunkObject(key, data.ByteSize + (colliderData?.ByteSize ?? 0)) { ColliderData = colliderData };
             if (data.IsEmpty)
             {
-                Finish(chunk);
+                Finish(chunk, revision);
                 return;
             }
 
@@ -598,6 +628,7 @@ namespace Subterra
 
                 using (SubterraClock.Measure("ChunkStreamer.Step.Mesh"))
                 {
+                    building = chunk;
                     chunk.Create(MeshUploader.Upload(visual, key.ToString(), readable: false), MaterialsFor(net, key, visual), root);
                 }
             });
@@ -623,6 +654,7 @@ namespace Subterra
 
             steps.Enqueue(() =>
             {
+                building = null;
                 if (chunk.IsEmpty)
                 {
                     pending.Remove(key);
@@ -631,15 +663,25 @@ namespace Subterra
 
                 using (SubterraClock.Measure("ChunkStreamer.Step.Finish"))
                 {
-                    Finish(chunk);
+                    Finish(chunk, revision);
                 }
             });
         }
 
-        private void Finish(ChunkObject chunk)
+        private void Finish(ChunkObject chunk, int revision)
         {
             pending.Remove(chunk.Key);
-            stale.Remove(chunk.Key);
+            if (revision == RevisionOf(chunk.Key.NetworkId))
+            {
+                stale.Remove(chunk.Key);
+            }
+            else
+            {
+                // The network grew while the chunk waited for its upload steps: shown, and meshed again.
+                stale.Add(chunk.Key);
+                nextPlan = 0;
+            }
+
             if (cache.TryGet(chunk.Key, out ChunkObject old) && old != chunk)
             {
                 cache.Remove(chunk.Key, out _);
@@ -749,8 +791,7 @@ namespace Subterra
                 }
             }
 
-            chunk.BakeInFlight = true;
-            int bakeGeneration = generation;
+            chunk.BakeStarted();
             WorkerPool.Shared.Enqueue(() =>
             {
                 Exception error = null;
@@ -766,12 +807,12 @@ namespace Subterra
                     error = e;
                 }
 
-                fromWorkers.Enqueue(() =>
+                // Through the pool's own queue, which outlives this streamer: a chunk destroyed meanwhile (dug again, another
+                // body, the scene's end) still has its collider meshes to drop.
+                WorkerPool.Shared.RunOnMain(() =>
                 {
-                    chunk.BakeInFlight = false;
-                    if (bakeGeneration != generation)
+                    if (!chunk.BakeFinished())
                     {
-                        chunk.Destroy();
                         return;
                     }
 
@@ -852,10 +893,7 @@ namespace Subterra
             var result = new MeshData();
             result.Vertices.AddRange(data.Vertices);
             result.Normals.AddRange(data.Normals);
-            for (int i = 0; i < data.SkirtTriangleStart; i++)
-            {
-                result.Triangles.Add(data.Triangles[i]);
-            }
+            result.Triangles.AddRange(data.Triangles.GetRange(0, data.SkirtTriangleStart));
 
             result.SkirtTriangleStart = result.Triangles.Count;
             return result;

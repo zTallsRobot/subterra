@@ -597,8 +597,8 @@ namespace Subterra
             }
         }
 
-        private string oceanKey;
-        private double oceanTop, oceanBottom;
+        private string oceanBody;
+        private double oceanLat, oceanLon, oceanTop, oceanBottom;
 
         /// <summary>
         /// The layers down this hole with the body's ocean under its ice or rock put in as a layer (Lucas): null without an ocean.
@@ -625,10 +625,11 @@ namespace Subterra
                 return null;
             }
 
-            string key = body.bodyName + "/" + holeLat.ToString("F5") + "/" + holeLon.ToString("F5");
-            if (key != oceanKey)
+            if (oceanBody != body.bodyName || oceanLat != holeLat || oceanLon != holeLon)
             {
-                oceanKey = key;
+                oceanBody = body.bodyName;
+                oceanLat = holeLat;
+                oceanLon = holeLon;
                 (oceanTop, oceanBottom) = Core.Water.OceanLayer.Depths(runtime.Ocean, holeLat, KspSampler.SurfaceRadius(body, holeLat, holeLon));
             }
 

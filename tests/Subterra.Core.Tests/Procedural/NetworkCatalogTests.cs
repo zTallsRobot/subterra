@@ -121,6 +121,56 @@ namespace Subterra.Core.Tests.Procedural
             Assert.Equal(v, catalog.Version);
         }
 
+        // The catalog may skip its networks at once (a craft in orbit) or walk them any way it likes: it must answer as
+        // asking every network one by one does.
+        [Fact]
+        public void QueriesAnswerAsAskingEveryNetwork()
+        {
+            var catalog = new NetworkCatalog(Spec(true), R);
+            catalog.AddNamed(Net("Named", 10));
+            catalog.AddCell(catalog.Grid.CellOf(BodyFrame.Direction(0, 40)), new List<TubeNetwork> { Net("CellA", 40), Net("CellB", 40 + Deg(3000)) });
+            catalog.PutDug(Net("Dug", 70));
+            Assert.Equal(new[] { "Named", "CellA", "CellB", "Dug" }, catalog.All.Select(n => n.SiteName));
+
+            int inside = 0, near = 0, around = 0;
+            foreach (double lon in new[] { 10, 10 + Deg(500), 40, 40 + Deg(1000), 40 + Deg(3500), 70 + Deg(200), 130 })
+            {
+                foreach (double height in new[] { -60000.0, -500, -90, -70, -60, -40, -25, -5, 0, 5, 14, 16, 200, 3000, 60000, 1e7 })
+                {
+                    Subterra.Core.Numerics.Vec3d p = BodyFrame.Direction(0, lon) * (R + height);
+                    TubeNetwork containing = catalog.All.FirstOrDefault(n => n.Bounds.Contains(n.ToLocal(p)) && n.IsInside(n.ToLocal(p)));
+                    Assert.Same(containing, catalog.FindContaining(p));
+                    inside += containing != null ? 1 : 0;
+
+                    foreach (float margin in new[] { 0.5f, 15f, 60f })
+                    {
+                        TubeNetwork close = catalog.All.FirstOrDefault(n => n.Bounds.DistanceTo(n.ToLocal(p)) < margin && n.Sdf.Distance(n.ToLocal(p)) < margin);
+                        Assert.Same(close, catalog.FindNear(p, margin));
+                        near += close != null ? 1 : 0;
+                    }
+
+                    foreach (double radius in new[] { 1.0, 300, 4000, 70000 })
+                    {
+                        List<TubeNetwork> wanted = catalog.All.Where(n => n.Bounds.DistanceTo(n.ToLocal(p)) <= radius).ToList();
+                        Assert.Equal(wanted, catalog.NetworksNear(p, radius).ToList());
+                        around += wanted.Count;
+                    }
+                }
+            }
+
+            Assert.True(inside > 5 && near > inside && around > 50, $"{inside} inside, {near} near, {around} around: the points test nothing");
+        }
+
+        [Fact]
+        public void EmptyCatalogFindsNothing()
+        {
+            var catalog = new NetworkCatalog(Spec(false), R);
+            Subterra.Core.Numerics.Vec3d p = BodyFrame.Direction(0, 10) * R;
+            Assert.Null(catalog.FindContaining(p));
+            Assert.Null(catalog.FindNear(p, 100));
+            Assert.Empty(catalog.NetworksNear(p, 1e9));
+        }
+
         [Fact]
         public void NoFieldsNoMissingCells() =>
             Assert.Empty(new NetworkCatalog(Spec(false), R).MissingCellsNear(BodyFrame.Direction(0, 10) * R, 60000));

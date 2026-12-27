@@ -66,14 +66,24 @@ namespace Subterra
             }
         }
 
-        private void Pump(double dt)
+        // What the pump can draw, looked for twice a second (it changes as slowly as a drill bores): the deepest hole, what
+        // comes up it, and whether that is gas too.
+        private const float SurveyInterval = 0.5f;
+        private readonly List<KeyValuePair<string, double>> yields = new List<KeyValuePair<string, double>>();
+        private ModuleSubterraCoreDrill drill;
+        private bool gas;
+        private float nextSurvey;
+
+        private void Survey()
         {
-            ModuleSubterraCoreDrill drill = vessel.FindPartModulesImplementing<ModuleSubterraCoreDrill>()
+            drill = vessel.FindPartModulesImplementing<ModuleSubterraCoreDrill>()
                 .Where(d => d.Depth >= 0 && d.Layer != null).OrderByDescending(d => d.Depth).FirstOrDefault();
-            LayerSpec layer = drill?.Layer;
-            List<KeyValuePair<string, double>> yields = layer == null
-                ? new List<KeyValuePair<string, double>>()
-                : layer.Yields.Where(y => PartResourceLibrary.Instance.GetDefinition(y.Key) != null).ToList();
+            yields.Clear();
+            if (drill != null)
+            {
+                yields.AddRange(drill.Layer.Yields.Where(y => PartResourceLibrary.Instance.GetDefinition(y.Key) != null));
+            }
+
             // A hole into a flooded cave: its water comes up (Lucas: pump from caves and lakes the hole breaks into).
             if (drill != null && PartResourceLibrary.Instance.GetDefinition("Water") != null && drill.HoleReachesWater())
             {
@@ -81,13 +91,23 @@ namespace Subterra
             }
 
             // Gas a drill struck comes up too, until the pocket is empty.
-            bool gas = drill != null && drill.gasLeft > 0 && PartResourceLibrary.Instance.GetDefinition(drill.gasResource) != null;
+            gas = drill != null && drill.gasLeft > 0 && PartResourceLibrary.Instance.GetDefinition(drill.gasResource) != null;
             if (gas)
             {
                 yields.Add(new KeyValuePair<string, double>(drill.gasResource, GasRate));
             }
 
             uiOutput = yields.Count == 0 ? "-" : string.Join(", ", yields.Select(y => $"{y.Key} {y.Value * pumpRate:F3}/s"));
+        }
+
+        private void Pump(double dt)
+        {
+            if (UnityEngine.Time.time >= nextSurvey)
+            {
+                nextSurvey = UnityEngine.Time.time + SurveyInterval;
+                Survey();
+            }
+
             if (!pumping)
             {
                 uiStatus = Localizer.Format("#Subterra_Drill_Idle");

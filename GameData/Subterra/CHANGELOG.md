@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Lighter (not yet tried in the game): digging no longer costs the square of a tunnel's length to rebuild its shape, a cave
+  chunk makes a quarter of the garbage it did, and finding the cave round a craft or the camera makes none.
+- Fixed (not yet tried in the game): chunks dug again while their collider was being baked lost its mesh under the worker;
+  a chunk uploaded while its tunnel grew could keep its old shape; water levels and half-built chunks left their meshes in
+  memory; deep craft with nothing to boost filled the log every second; parts undocked deep down took their boosted torque
+  or thrust (or a choked rocket's lowered flow) for their own.
 - Layers on the map (Lucas): a Subterra toolbar button in the map view and the Tracking Station draws the focused body cut
   in half at true scale, each rock layer a band of its colour (the ocean under the ice in blue), names on the bands thick
   enough to read, and a key with every layer's depths and temperature.

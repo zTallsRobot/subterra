@@ -330,11 +330,14 @@ namespace Subterra
             }
 
             HideOverlay();
-            var renderers = new List<Renderer>(shown.scaledBody.GetComponentsInChildren<Renderer>());
+            // Lists kept from one frame to the next (this runs every frame while the cutaway shows).
+            renderers.Clear();
+            shown.scaledBody.GetComponentsInChildren(false, renderers);
             // The atmosphere's sphere is not under the scaled body (Lucas: the striped bands were its shader seen from inside).
             if (shown.afg != null)
             {
-                renderers.AddRange(shown.afg.GetComponentsInChildren<Renderer>());
+                shown.afg.GetComponentsInChildren(false, haloRenderers);
+                renderers.AddRange(haloRenderers);
             }
 
             // And anything else in scaled space round the planet (Lucas: striped bands still showed through the cut, on Jool too):
@@ -375,6 +378,8 @@ namespace Subterra
             }
         }
 
+        private readonly List<Renderer> renderers = new List<Renderer>();
+        private readonly List<Renderer> haloRenderers = new List<Renderer>();
         private readonly List<Renderer> nearby = new List<Renderer>();
         private readonly HashSet<string> loggedHidden = new HashSet<string>();
         private float nextNearby;
