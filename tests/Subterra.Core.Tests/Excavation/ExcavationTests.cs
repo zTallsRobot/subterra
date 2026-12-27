@@ -354,4 +354,36 @@ namespace Subterra.Core.Tests.Excavation
             Assert.InRange(hits, 500, 700);
         }
     }
+
+    public class ExcavationPiecesTests
+    {
+        // All the pieces at once (built at every metre dug) are the same as each one asked for alone, the length of tunnel
+        // before each included (the rock's texture runs on along it).
+        [Fact]
+        public void PiecesAreTheSameTogetherAsOneByOne()
+        {
+            var spec = new ExcavationSpec("XP-Mun-1", "Mun", new Vec3d(200000, 0, 0), 2.5f);
+            for (int i = 0; i < 40; i++)
+            {
+                spec.Points.Add(new Vec3(-0.3f * i, 7.3f * i, i % 3 * 2.1f));
+            }
+
+            var frame = new Vec3d(199990, 12, -7);
+            List<Primitive> all = spec.Pieces(frame);
+            Assert.Equal(39, all.Count);
+            for (int i = 0; i < all.Count; i++)
+            {
+                var alone = Assert.IsType<TubeSegment>(spec.Piece(i, frame));
+                var piece = Assert.IsType<TubeSegment>(all[i]);
+                Assert.Equal(alone.AlongStart, piece.AlongStart);
+                Assert.Equal(alone.Source, piece.Source);
+                Assert.Equal(alone.Bounds.Min, piece.Bounds.Min);
+                Assert.Equal(alone.Bounds.Max, piece.Bounds.Max);
+                Vec3 p = spec.Points[i] + new Vec3(10, -12, 7) + new Vec3(0.5f, 1, 0.5f);
+                Assert.Equal(alone.Distance(p), piece.Distance(p));
+            }
+
+            Assert.True(((TubeSegment)all[39 - 1]).AlongStart > 38 * 7.3f);
+        }
+    }
 }

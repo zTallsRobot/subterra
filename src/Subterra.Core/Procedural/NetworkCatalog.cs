@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Subterra.Core.Model;
 using Subterra.Core.Numerics;
@@ -28,30 +29,7 @@ namespace Subterra.Core.Procedural
         public IReadOnlyList<TubeNetwork> Named => current.Named;
 
         /// <summary>Every network known so far (named first, then generated cells, then tunnels dug alone).</summary>
-        public IEnumerable<TubeNetwork> All
-        {
-            get
-            {
-                Snapshot snapshot = current;
-                foreach (TubeNetwork net in snapshot.Named)
-                {
-                    yield return net;
-                }
-
-                foreach (IReadOnlyList<TubeNetwork> cell in snapshot.Cells.Values)
-                {
-                    foreach (TubeNetwork net in cell)
-                    {
-                        yield return net;
-                    }
-                }
-
-                foreach (TubeNetwork net in snapshot.Dug)
-                {
-                    yield return net;
-                }
-            }
-        }
+        public IEnumerable<TubeNetwork> All => current.All;
 
         public int ReadyCellCount => current.Cells.Count;
 
@@ -183,7 +161,13 @@ namespace Subterra.Core.Procedural
         /// <summary>Networks whose bounds come within <paramref name="radius"/> of the point.</summary>
         public IEnumerable<TubeNetwork> NetworksNear(Vec3d bodyPos, double radius)
         {
-            foreach (TubeNetwork net in All)
+            Snapshot snapshot = current;
+            if (snapshot.AllWithin(bodyPos, radius))
+            {
+                yield break;
+            }
+
+            foreach (TubeNetwork net in snapshot.All)
             {
                 if (net.Bounds.DistanceTo(net.ToLocal(bodyPos)) <= radius)
                 {
@@ -195,7 +179,13 @@ namespace Subterra.Core.Procedural
         /// <summary>The network whose void contains the point, or null.</summary>
         public TubeNetwork FindContaining(Vec3d bodyPos)
         {
-            foreach (TubeNetwork net in All)
+            Snapshot snapshot = current;
+            if (snapshot.AllWithin(bodyPos, 0))
+            {
+                return null;
+            }
+
+            foreach (TubeNetwork net in snapshot.All)
             {
                 Vec3 local = net.ToLocal(bodyPos);
                 if (net.Bounds.Contains(local) && net.IsInside(local))
@@ -210,7 +200,14 @@ namespace Subterra.Core.Procedural
         /// <summary>A network whose void is within <paramref name="margin"/> m of the point (or contains it), or null.</summary>
         public TubeNetwork FindNear(Vec3d bodyPos, float margin)
         {
-            foreach (TubeNetwork net in All)
+            Snapshot snapshot = current;
+            // The box grown by the margin on every side reaches √3 of it at its corners.
+            if (snapshot.AllWithin(bodyPos, margin * 1.7320508))
+            {
+                return null;
+            }
+
+            foreach (TubeNetwork net in snapshot.All)
             {
                 Vec3 local = net.ToLocal(bodyPos);
                 if (WithinBounds(net.Bounds, local, margin) && net.Sdf.Distance(local) < margin)
@@ -229,7 +226,7 @@ namespace Subterra.Core.Procedural
 
         public TubeNetwork Find(string id)
         {
-            foreach (TubeNetwork net in All)
+            foreach (TubeNetwork net in current.All)
             {
                 if (net.Id == id)
                 {
@@ -247,6 +244,45 @@ namespace Subterra.Core.Procedural
                 Named = named;
                 Cells = cells;
                 Dug = dug;
+                var all = new List<TubeNetwork>(named);
+                foreach (IReadOnlyList<TubeNetwork> cell in cells.Values)
+                {
+                    all.AddRange(cell);
+                }
+
+                all.AddRange(dug);
+                All = all.ToArray();
+                foreach (TubeNetwork net in All)
+                {
+                    reach = Math.Max(reach, net.Anchor.Length + FarthestCorner(net.Bounds));
+                }
+            }
+
+            /// <summary>
+            /// Every network, in one array: the queries below walk it several times a frame (camera, every vessel), without the
+            /// enumerators (1 KB of garbage per query) that walking the cells one by one made.
+            /// </summary>
+            public TubeNetwork[] All { get; }
+
+            // Distance from the body's centre to the farthest point of any network's box (0 with no networks).
+            private readonly double reach;
+
+            /// <summary>
+            /// True if every network's box ends more than <paramref name="margin"/> m closer to the body's centre than the point
+            /// (a craft in orbit): no need to ask them one by one. The slack covers the rounding of local coordinates (floats).
+            /// </summary>
+            public bool AllWithin(Vec3d bodyPos, double margin)
+            {
+                double r = bodyPos.Length;
+                return r > reach + margin + 1 + r * 1e-6;
+            }
+
+            private static double FarthestCorner(Aabb b)
+            {
+                double x = Math.Max(Math.Abs((double)b.Min.X), Math.Abs((double)b.Max.X));
+                double y = Math.Max(Math.Abs((double)b.Min.Y), Math.Abs((double)b.Max.Y));
+                double z = Math.Max(Math.Abs((double)b.Min.Z), Math.Abs((double)b.Max.Z));
+                return Math.Sqrt(x * x + y * y + z * z);
             }
 
             public List<TubeNetwork> Named { get; }

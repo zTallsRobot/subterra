@@ -151,6 +151,33 @@ namespace Subterra.Core.Tests.Meshing
             }
         }
 
+        // The work arrays are kept from one chunk to the next on a thread: nothing of the last chunk may show in this one.
+        [Fact]
+        public void AChunkDoesNotDependOnTheOneBuiltBefore()
+        {
+            ISdf[] fields = { new SphereVoid(C, 9), new HalfSpace(10.3f), new Const(5), new SphereVoid(new Vec3(3, 30, 8), 14), new Const(-5), new SphereVoid(C, 4) };
+            MeshData Fresh(ISdf sdf, bool skipFar)
+            {
+                MeshData mesh = null;
+                var thread = new System.Threading.Thread(() => mesh = SurfaceNets.Build(sdf, O, 1f, true, skipFar));
+                thread.Start();
+                thread.Join();
+                return mesh;
+            }
+
+            foreach (bool skipFar in new[] { true, false, true })
+            {
+                foreach (ISdf sdf in fields)
+                {
+                    MeshData fresh = Fresh(sdf, skipFar), reused = SurfaceNets.Build(sdf, O, 1f, true, skipFar);
+                    Assert.Equal(fresh.Vertices, reused.Vertices);
+                    Assert.Equal(fresh.Normals, reused.Normals);
+                    Assert.Equal(fresh.Triangles, reused.Triangles);
+                    Assert.Equal(fresh.SkirtTriangleStart, reused.SkirtTriangleStart);
+                }
+            }
+        }
+
         [Fact, Trait("Category", "Perf")]
         public void TubeChunkUnder30ms()
         {
