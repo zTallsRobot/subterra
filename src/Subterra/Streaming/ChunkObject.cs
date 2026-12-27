@@ -51,8 +51,11 @@ namespace Subterra
 
         public MeshCollider Collider { get; private set; }
 
-        /// <summary>A worker is baking this chunk's collider meshes: it must not be destroyed meanwhile.</summary>
-        public bool BakeInFlight { get; set; }
+        /// <summary>
+        /// A worker is baking this chunk's collider meshes: <see cref="Destroy"/> leaves those to <see cref="BakeFinished"/>
+        /// meanwhile (Physics.BakeMesh reads them on its thread).
+        /// </summary>
+        public bool BakeInFlight { get; private set; }
 
         public bool Baked { get; set; }
 
@@ -213,19 +216,60 @@ namespace Subterra
             }
         }
 
+        // Collider meshes of a chunk destroyed while a worker baked them (null otherwise).
+        private List<Mesh> leftToBake;
+
+        public void BakeStarted() => BakeInFlight = true;
+
+        /// <summary>The worker is done with the collider meshes (main thread). False if the chunk was destroyed meanwhile.</summary>
+        public bool BakeFinished()
+        {
+            BakeInFlight = false;
+            if (leftToBake == null)
+            {
+                return true;
+            }
+
+            foreach (Mesh mesh in leftToBake)
+            {
+                DestroyObject(mesh);
+            }
+
+            leftToBake = null;
+            return false;
+        }
+
         public void Destroy()
         {
+            if (BakeInFlight && leftToBake == null)
+            {
+                leftToBake = new List<Mesh>();
+            }
+
             foreach (ScatterPart s in Scatters)
             {
                 DestroyObject(s.Visual);
-                DestroyObject(s.ColliderMesh);
+                DestroyCollider(s.ColliderMesh);
             }
 
             DestroyObject(GameObject);
             DestroyObject(Mesh);
-            DestroyObject(ColliderMesh);
+            DestroyCollider(ColliderMesh);
             Scatters.Clear();
             GameObject = null;
+            ColliderMesh = null;
+        }
+
+        private void DestroyCollider(Mesh mesh)
+        {
+            if (BakeInFlight)
+            {
+                leftToBake.Add(mesh);
+            }
+            else
+            {
+                DestroyObject(mesh);
+            }
         }
 
         private static void DestroyObject(Object o)
