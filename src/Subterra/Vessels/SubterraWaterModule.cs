@@ -194,7 +194,8 @@ namespace Subterra
                     // Lift: the water the part's box displaces (kN: KSP's forces are in kilonewtons, masses in tonnes).
                     double volume = size.x * size.y * size.z * WaterPhysics.FillFactor * part.buoyancy;
                     // part.isKerbalEVA() did not find kerbals in Retooled (Jeb sank): the EVA module is looked for itself.
-                    if (vessel.isEVA || part.FindModuleImplementing<KerbalEVA>() != null)
+                    KerbalEVA eva = part.FindModuleImplementing<KerbalEVA>();
+                    if (vessel.isEVA || eva != null)
                     {
                         // A kerbal in a suit (air in it) is lighter than water, as in KSP's own sea: it floats. [Claude, revisar]
                         // His whole mass (the rigidbody's carries his kit; the part's can be less).
@@ -213,7 +214,6 @@ namespace Subterra
                         force -= velocity / speed * drag;
                     }
 
-                    KerbalEVA eva = part.FindModuleImplementing<KerbalEVA>();
                     if (eva != null && eva.isRagdoll && eva.ragdollNodes != null && eva.ragdollNodes.Length > 0)
                     {
                         // A ragdoll kerbal moves by his limbs' bodies, not his part's: the same lift and drag, as an

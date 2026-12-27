@@ -75,7 +75,7 @@ namespace Subterra
             Registered.Add((id, apply));
         }
 
-        /// <summary>Registers and applies one group now (for optional assemblies loaded after ApplyAll).</summary>
+        /// <summary>Applies one group now (called straight by optional assemblies loaded after ApplyAll).</summary>
         public static void ApplyNow(string id, Action<Harmony> apply)
         {
             if (Settings.Current.DisabledPatches.Contains(id))
@@ -119,35 +119,7 @@ namespace Subterra
             applied = true;
             foreach (var (id, apply) in Registered)
             {
-                if (Settings.Current.DisabledPatches.Contains(id))
-                {
-                    status[id] = PatchStatus.Disabled;
-                    Log.Info($"Patch '{id}' disabled in Settings.cfg");
-                    Inactive?.Invoke(id);
-                    continue;
-                }
-
-                var harmony = new Harmony("Subterra." + id);
-                try
-                {
-                    apply(harmony);
-                    status[id] = PatchStatus.Applied;
-                    instances[id] = harmony;
-                }
-                catch (Exception e)
-                {
-                    status[id] = PatchStatus.Failed;
-                    Log.Error($"Patch '{id}' failed and is off: {e.GetType().Name}: {e.Message}");
-                    Inactive?.Invoke(id);
-                    try
-                    {
-                        harmony.UnpatchAll(harmony.Id);
-                    }
-                    catch (Exception)
-                    {
-                        // Nothing more to undo.
-                    }
-                }
+                ApplyNow(id, apply);
             }
         }
     }

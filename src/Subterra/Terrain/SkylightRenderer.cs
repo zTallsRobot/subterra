@@ -159,19 +159,7 @@ namespace Subterra
                     continue;
                 }
 
-                Entry e = pair.Value;
-                e.Cancelled = true;
-                if (e.Rim != null)
-                {
-                    Destroy(e.Rim.GetComponent<MeshFilter>().sharedMesh);
-                    Destroy(e.Rim);
-                }
-
-                if (e.Cap != null)
-                {
-                    Destroy(e.Cap);
-                }
-
+                Drop(pair.Value);
                 gone.Add(pair.Key);
             }
 
@@ -181,22 +169,27 @@ namespace Subterra
             }
         }
 
+        private static void Drop(Entry e)
+        {
+            // A rim still being built sees this and throws its result away.
+            e.Cancelled = true;
+            if (e.Rim != null)
+            {
+                Destroy(e.Rim.GetComponent<MeshFilter>().sharedMesh);
+                Destroy(e.Rim);
+            }
+
+            if (e.Cap != null)
+            {
+                Destroy(e.Cap);
+            }
+        }
+
         private void Clear()
         {
             foreach (Entry e in entries.Values)
             {
-                // A rim still being built sees this and throws its result away.
-                e.Cancelled = true;
-                if (e.Rim != null)
-                {
-                    Destroy(e.Rim.GetComponent<MeshFilter>().sharedMesh);
-                    Destroy(e.Rim);
-                }
-
-                if (e.Cap != null)
-                {
-                    Destroy(e.Cap);
-                }
+                Drop(e);
             }
 
             entries.Clear();
@@ -484,8 +477,6 @@ namespace Subterra
                 ? new[] { start, start + 2, start + 1, start, start + 3, start + 2 }
                 : new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
         }
-
-
 
         // A tunnel mouth's rim is driven on: its heights follow the terrain as built (its collider, flat between
         // vertices tens of metres apart), not the analytic height, which can be centimetres to decimetres off and
@@ -915,7 +906,6 @@ namespace Subterra
             {
                 colours.Add(new Color(CapCentre.r, CapCentre.g, CapCentre.b, 0));
             }
-
 
             for (int s = 0; s < segments; s++)
             {

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using KSP.Localization;
 using Subterra.Core.Excavation;
 using Subterra.Core.Geo;
@@ -188,7 +187,7 @@ namespace Subterra
                     progress -= Step;
                     if (bore == null)
                     {
-                        if (ExcavationService.All.Where(s => s.Body == body.bodyName).Sum(s => s.PieceCount) >= Settings.Current.MaxTunnelSegments)
+                        if (ExcavationService.LimitReached(body))
                         {
                             uiStatus = Localizer.Format("#Subterra_Borer_Limit");
                             return;
